@@ -744,6 +744,23 @@ main,.section,.container{background-image:none!important}
 .sala-real .sala-n{font-size:clamp(48px,6.4vw,110px)}
 .sala-real .sala-texto{max-width:var(--maxw)}
 .sala-real .sala-texto > *{max-width:36vw}
+.sala-vivo{flex-wrap:wrap;row-gap:10px;white-space:nowrap}
+.sala-real--b .sala-vivo{justify-content:flex-end}
+.sala-pais{margin-left:4px;padding:5px 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;
+  font-weight:500;letter-spacing:.14em;color:var(--marfil)}
+.sala-real::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;z-index:2;
+  background:linear-gradient(90deg,transparent,var(--lima) 30%,var(--lima) 70%,transparent);opacity:.55}
+.sala-real--b .sala-marco{right:auto;width:min(50vw,860px);left:calc(var(--margen) * .8);
+  transform:translateY(-54%) perspective(1800px) rotateY(9deg) rotateX(3deg);
+  box-shadow:0 60px 140px -30px rgba(0,0,0,.9),0 0 120px -20px rgba(240,190,70,.38)}
+.sala-real--b .sala-marco:hover{transform:translateY(-54%) perspective(1800px) rotateY(0) rotateX(0) scale(1.02)}
+.sala-real--b .sala-texto{display:flex;flex-direction:column;align-items:flex-end;text-align:right}
+.sala-real--b .sala-fondo::after{background:linear-gradient(270deg,rgba(8,7,10,.95) 0%,rgba(8,7,10,.5) 50%,rgba(8,7,10,.2))}
+.sala-real--b .sala-num{right:auto;left:var(--margen)}
+.sala-envivo{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:34px 0 0;font-family:var(--mono);font-size:11px;
+  letter-spacing:.24em;text-transform:uppercase;color:var(--lima)}
+.sala-envivo i{width:7px;height:7px;border-radius:50%;background:var(--lima);box-shadow:0 0 12px var(--lima);animation:latido 2.2s var(--ease) infinite}
+.sala-envivo b{padding:5px 11px;border:1px solid rgba(255,255,255,.18);border-radius:999px;font-weight:500;letter-spacing:.14em;color:var(--marfil)}
 
 .sala-indice{position:fixed;right:18px;top:50%;transform:translateY(-50%);z-index:30;display:flex;flex-direction:column;gap:10px;
   opacity:0;transition:opacity .6s var(--ease);pointer-events:none}
@@ -774,17 +791,25 @@ main,.section,.container{background-image:none!important}
   .sala-num{right:20px;bottom:auto;top:18px;font-size:22px}
   .sala-real{flex-direction:column;align-items:stretch}
   .sala-marco{position:relative;left:auto;right:auto;top:auto;width:auto;margin:58px 16px 0;transform:none;flex:none}
-  .sala-marco img{max-height:30svh;object-fit:cover;object-position:top}
+  .sala-marco img{max-height:26svh;object-fit:cover;object-position:top}
   .sala-real .sala-texto{margin-top:auto;padding-top:16px}
   .sala-real .sala-l{margin-top:6px}
   .sala-marco:hover{transform:none}
   .sala-real .sala-texto > *{max-width:none}
   .sala-real .sala-n{font-size:40px}
   .sala-real .sala-fondo::after{background:linear-gradient(180deg,rgba(8,7,10,.4),rgba(8,7,10,.95) 65%)}
+  .sala-real--b .sala-marco{left:auto;width:auto;transform:none}
+  .sala-real--b .sala-marco:hover{transform:none}
+  .sala-real--b .sala-texto{align-items:flex-start;text-align:left}
+  .sala-real--b .sala-num{left:auto;right:20px}
+  .sala-pais{margin-left:2px;padding:3px 8px;font-size:10px}
+  .sala-real .sala-vivo{row-gap:6px}
+  .sala-real--b .sala-vivo{justify-content:flex-start}
+  .sala-envivo{margin-top:18px;gap:8px;font-size:10px;letter-spacing:.18em}
   .sala-cierre{min-height:auto;padding:70px var(--margen) 90px}
 }
 @media (prefers-reduced-motion:reduce){
   .sala-mundo{transform:none;filter:none}
   .sala-texto > *{opacity:1;transform:none}
-  .sala-baja i,.sala-vivo i{animation:none}
+  .sala-baja i,.sala-vivo i,.sala-envivo i{animation:none}
 }
