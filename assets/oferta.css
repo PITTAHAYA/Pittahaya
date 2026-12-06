@@ -400,3 +400,4 @@ a{ color:inherit; }
   background:rgba(8,7,10,.72);backdrop-filter:blur(8px);font:500 10px/1 "JetBrains Mono",ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase;color:#9fce3a}
 .of__vivo i{width:6px;height:6px;border-radius:50%;background:#9fce3a;box-shadow:0 0 8px #9fce3a}
 .of__obra--real img{object-position:12% 50%}
+.of__obra--real.of__obra--sf img{object-position:58% 70%}

@@ -677,10 +677,18 @@ main,.section,.container{background-image:none!important}
 .caso-franja-ir{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--marfil-2);white-space:nowrap}
 .caso-franja:hover .caso-franja-ir{color:var(--lima)}
 .caso-franja + .casa-vitrina{margin-top:0}
+.caso-par{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:54px 0 var(--gutter)}
+.caso-par .caso-franja{margin:0;grid-template-columns:120px 1fr auto}
+.caso-par .caso-franja:nth-child(2){background:linear-gradient(90deg,rgba(240,190,70,.07),transparent 60%)}
 .caso-casa{background:transparent}
 @media (max-width:640px){
   .caso-franja{grid-template-columns:92px 1fr;margin-top:30px;gap:14px}
-  .caso-franja-ir,.caso-franja-d{display:none}
+  .caso-franja-ir{display:none}
+  .caso-franja-d{font-size:12px}
+}
+@media (max-width:900px){
+  .caso-par{grid-template-columns:1fr;gap:10px;margin-top:30px}
+  .caso-par .caso-franja{grid-template-columns:92px 1fr auto;padding:10px 14px 10px 10px}
 }
 
 /* ═════════ Portafolio · La sala ═════════ */
