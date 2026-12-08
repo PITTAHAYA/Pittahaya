@@ -113,7 +113,7 @@
 
   function getClient() {
     if (client) return Promise.resolve(client);
-    return import("./retell-web-client.js").then(function (mod) {
+    return import("./retell-web-client.js?v=3").then(function (mod) {
       client = new mod.RetellWebClient();
       client.on("call_started", function () {
         live = true;
@@ -169,7 +169,12 @@
             }
             return res.json().then(function (data) {
               if (!data || !data.accessToken) { fail("no_token"); return; }
-              return client.startCall({ accessToken: data.accessToken }).catch(function (e) {
+              return client.startCall({
+                accessToken: data.accessToken,
+                callId: data.callId,
+                transport: data.transport,
+                iceServers: data.iceServers
+              }).catch(function (e) {
                 fail("start " + String((e && (e.message || e.name)) || e).slice(0, 60));
               });
             });

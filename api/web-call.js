@@ -129,7 +129,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const r = await fetch("https://api.retellai.com/v2/create-web-call", {
+    const r = await fetch("https://api.retellai.com/v3/create-web-call", {
       method: "POST",
       headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -147,7 +147,13 @@ module.exports = async function handler(req, res) {
     }
     const data = await r.json().catch(() => ({}));
     if (!data.access_token) return sendJson(res, 502, { error: "call_unavailable" });
-    return sendJson(res, 200, { accessToken: data.access_token });
+    // v3: el navegador necesita también call_id, transport e ice_servers.
+    return sendJson(res, 200, {
+      accessToken: data.access_token,
+      callId: data.call_id,
+      transport: data.transport,
+      iceServers: data.ice_servers
+    });
   } catch {
     console.error("web-call: error de red con Retell");
     return sendJson(res, 502, { error: "call_unavailable" });
