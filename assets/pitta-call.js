@@ -70,23 +70,45 @@
     });
   }
 
-  // Un widget propio (no el del formulario), invisible salvo que haga falta desafío.
+  // Widget propio del botón (no el del formulario): se crea una vez con render
+  // explícito y se guarda su widgetId; cada clic pide un token nuevo de ESE widget.
+  var widgetId = null;
+  var pending = null; // { resolve, reject } del clic en curso
+
+  function settle(fn, arg) {
+    if (!pending) return;
+    var p = pending; pending = null;
+    clearTimeout(p.timer);
+    p[fn](arg);
+  }
+
   function getTurnstileToken() {
     return loadTurnstile().then(function (ts) {
       return new Promise(function (resolve, reject) {
-        tsBox.innerHTML = "";
-        var done = false;
-        var timer = setTimeout(function () { if (!done) { done = true; reject(new Error("ts_timeout")); } }, 30000);
-        ts.render(tsBox, {
-          sitekey: SITEKEY,
-          theme: "dark",
-          appearance: "interaction-only",
-          language: lang,
-          callback: function (token) { if (!done) { done = true; clearTimeout(timer); resolve(token); } },
-          "error-callback": function () { if (!done) { done = true; clearTimeout(timer); reject(new Error("ts_error")); } }
-        });
+        pending = { resolve: resolve, reject: reject,
+          timer: setTimeout(function () { settle("reject", new Error("ts_timeout")); }, 30000) };
+        if (widgetId === null) {
+          widgetId = ts.render(tsBox, {
+            sitekey: SITEKEY,
+            theme: "dark",
+            appearance: "interaction-only", // invisible salvo que Cloudflare pida desafío
+            execution: "execute",
+            language: lang,
+            callback: function (token) { settle("resolve", token); },
+            "error-callback": function () { settle("reject", new Error("ts_error")); return true; },
+            "expired-callback": function () { ts.reset(widgetId); }
+          });
+        }
+        var ready = ts.getResponse(widgetId);
+        if (ready) { settle("resolve", ready); return; }
+        ts.execute(widgetId);
       });
     }).catch(function (e) { lastTs = (e && e.message) || "ts"; return ""; }); // el servidor decide si hace falta
+  }
+
+  // Cada token es de un solo uso: se reinicia el widget tras cada intento.
+  function resetTurnstile() {
+    try { if (widgetId !== null && window.turnstile) window.turnstile.reset(widgetId); } catch (e) {}
   }
 
   function getClient() {
@@ -138,6 +160,7 @@
               body: JSON.stringify({ lang: lang, turnstileToken: r[0] || undefined })
             });
           }).then(function (res) {
+            resetTurnstile();
             if (res.status === 429) { setIdle(T.busy); return; }
             if (!res.ok) {
               return res.json().catch(function () { return {}; }).then(function (d) {
@@ -150,7 +173,7 @@
                 fail("start " + String((e && (e.message || e.name)) || e).slice(0, 60));
               });
             });
-          }).catch(function (e) { fail("net " + String((e && (e.message || e.name)) || e).slice(0, 60)); });
+          }).catch(function (e) { resetTurnstile(); fail("net " + String((e && (e.message || e.name)) || e).slice(0, 60)); });
         },
         function () { setIdle(T.mic); }
       );
