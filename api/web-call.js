@@ -135,7 +135,15 @@ module.exports = async function handler(req, res) {
       body: JSON.stringify({
         agent_id: agentId,
         // Las llamadas web no traen número: el agente debe pedirlo.
-        retell_llm_dynamic_variables: { user_number: "", channel: "web", site_lang: lang },
+        // greeting: en Retell, Welcome Message = {{greeting}} para saludar en el idioma de la página.
+        retell_llm_dynamic_variables: {
+          user_number: "",
+          channel: "web",
+          site_lang: lang,
+          greeting: lang === "en"
+            ? "Hi, I'm Pitta, Pittahaya's AI assistant. This call is recorded. How can I help you today?"
+            : "Hola, soy Pitta, la asistente de inteligencia artificial de Pittahaya. Esta llamada se graba. ¿En qué le puedo ayudar?"
+        },
         metadata: { source: "pittahaya.com web call", lang }
       })
     });
