@@ -156,7 +156,7 @@ const mapLead = (body, req) => {
 };
 
 // Optional lead columns that may not exist before the consent migration runs.
-const OPTIONAL_LEAD_FIELDS = ["privacy_consent", "consent_at"];
+const OPTIONAL_LEAD_FIELDS = ["privacy_consent", "consent_at", "social"];
 
 const insertLead = async (lead, allowRetry = true) => {
   const supabaseUrl = normalizeSupabaseUrl(process.env.SUPABASE_URL);

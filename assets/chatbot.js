@@ -56,6 +56,9 @@
     inputAria:     "Type your message",
     sendLabel:     "Send",
     privacyNote:   "AI assistant (the same one as our WhatsApp & Instagram). See our Privacy Policy.",
+    legal:         ["By chatting you accept our ", "Privacy Policy", " and ", "Terms"],
+    legalUrls:     ["/en/privacy.html", "/en/terms.html"],
+    rateLimited:   "You're writing faster than I can keep up 🙂 Give me a few seconds and try again.",
     initialPrompts:["How much does it cost?", "AI automation", "Show demos", "Why Pittahaya?"],
     altPrompts:    ["How long does it take?", "How many revisions?", "Is hosting included?", "Do you work worldwide?"],
     greeting:      "Hi! I'm Pittahaya's assistant. I can answer anything about web design, AI automation (chatbots & agents that work 24/7), pricing, plans, timelines, demos or the process — whatever you need to take the first step. How can I help?",
@@ -109,6 +112,9 @@
     inputAria:     "Escribe tu mensaje",
     sendLabel:     "Enviar",
     privacyNote:   "Asistente con IA (el mismo de WhatsApp e Instagram). Ver Política de Privacidad.",
+    legal:         ["Al chatear aceptas nuestra ", "Política de Privacidad", " y ", "Términos"],
+    legalUrls:     ["/privacidad.html", "/terminos.html"],
+    rateLimited:   "Vas más rápido que yo 🙂 Dame unos segundos y vuelve a intentarlo.",
     initialPrompts:["¿Cuánto cuesta?", "Automatización con IA", "Ver demos", "¿Por qué Pittahaya?"],
     altPrompts:    ["¿Cuánto tiempo toma?", "¿Cuántas revisiones incluye?", "¿Incluye hosting?", "¿Atienden a todo el mundo?"],
     greeting:      "¡Hola! Soy el asistente de Pittahaya. Puedo responder lo que necesites sobre diseño web, automatización con IA (chatbots y agentes que trabajan 24/7), precios, planes, tiempos, demos o el proceso. ¿En qué te ayudo?",
@@ -313,7 +319,11 @@
   send.type = "submit";
   form.append(input, send);
 
-  const privacy = make("div", "pitahaya-chat__privacy", T.privacyNote);
+  // Aviso legal bajo el input, con enlaces (sin innerHTML).
+  const privacy = make("div", "pitahaya-chat__privacy");
+  const privacyLink = make("a", "", T.legal[1]); privacyLink.href = T.legalUrls[0];
+  const termsLink = make("a", "", T.legal[3]); termsLink.href = T.legalUrls[1];
+  privacy.append(T.legal[0], privacyLink, T.legal[2], termsLink);
 
   panel.append(header, messages, quick, form, privacy);
   root.append(launcher, panel);
@@ -1323,9 +1333,14 @@
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ sessionId, text: rawText })
     })
-      .then(res => { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
+      .then(res => {
+        if (res.status === 429) return { rateLimited: true };
+        if (!res.ok) throw new Error(String(res.status));
+        return res.json();
+      })
       .then(data => {
         typingMsg.remove();
+        if (data.rateLimited) { addMessage("bot", T.rateLimited); return; }
         if (data.reply) addMessage("bot", data.reply);
         shownAfterLastUser = data.reply ? 1 : 0;
         if (data.paused) pollHuman();
@@ -1339,7 +1354,8 @@
       });
   };
 
-  const CHAT_API = "/api/chat";
+  // Directo al servidor del chatbot (su CORS ya permite pittahaya.com).
+  const CHAT_API = "https://pittahaya-chatbot.vercel.app/api/web-chat";
   const sessionId = (() => {
     const fresh = () => crypto.randomUUID
       ? crypto.randomUUID()
@@ -1363,7 +1379,7 @@
     if (pollTimer) return;
     pollTimer = window.setInterval(async () => {
       try {
-        const data = await (await fetch(`${CHAT_API}?sessionId=${sessionId}`)).json();
+        const data = await (await fetch(`${CHAT_API}?sessionId=${encodeURIComponent(sessionId)}`)).json();
         const turns = data.turns || [];
         let lastUser = -1;
         turns.forEach((t, i) => { if (t.role === "user") lastUser = i; });
@@ -1372,7 +1388,26 @@
         shownAfterLastUser = Math.max(shownAfterLastUser, fresh.length);
         if (!data.paused) { window.clearInterval(pollTimer); pollTimer = null; }
       } catch { /* reintenta en el siguiente tick */ }
-    }, 6000);
+    }, 5000);
+  };
+
+  // Al abrir el chat por primera vez: recupera la conversación guardada de esta sesión.
+  let historyLoaded = false;
+  const loadHistory = async () => {
+    if (historyLoaded) return;
+    historyLoaded = true;
+    try {
+      const res = await fetch(`${CHAT_API}?sessionId=${encodeURIComponent(sessionId)}`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const turns = (data.turns || []).filter(t => t && t.content && (t.role === "user" || t.role === "assistant"));
+      turns.forEach(t => addMessage(t.role === "user" ? "user" : "bot", t.content));
+      let lastUser = -1;
+      turns.forEach((t, i) => { if (t.role === "user") lastUser = i; });
+      shownAfterLastUser = turns.length - lastUser - 1;
+      if (turns.length) msgCount = Math.max(msgCount, turns.filter(t => t.role === "user").length);
+      if (data.paused) pollHuman();
+    } catch { /* sin historial: queda el saludo */ }
   };
 
   function handleUserMessage(value) {
@@ -1422,6 +1457,7 @@
     launcher.setAttribute("aria-expanded", String(open));
     updateViewport();
     if (!open) { root.classList.remove("is-keyboard"); return; }
+    loadHistory();
     scrollMessages();
     if (!isMobile()) input.focus();
   };

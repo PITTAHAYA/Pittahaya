@@ -14,7 +14,7 @@
   <meta property="og:image" content="https://www.pittahaya.com/assets/pittahaya-og-minimal.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="theme-color" content="#07080b" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'self'; media-src 'self'; upgrade-insecure-requests" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self' https://pittahaya-chatbot.vercel.app; frame-src 'none'; child-src 'none'; worker-src 'none'; manifest-src 'self'; media-src 'self'; upgrade-insecure-requests" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <link rel="alternate" hreflang="es" href="https://www.pittahaya.com/privacidad.html" />
   <link rel="alternate" hreflang="en" href="https://www.pittahaya.com/en/privacy.html" />
@@ -26,7 +26,7 @@
   <link rel="icon" href="/favicon.ico" sizes="any" />
   <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
-  <link rel="stylesheet" href="assets/chatbot.css?v=v4" />
+  <link rel="stylesheet" href="assets/chatbot.css?v=v5" />
   <link rel="canonical" href="https://www.pittahaya.com/privacidad.html" />
   <link rel="manifest" href="/site.webmanifest" />
   <style>
@@ -100,7 +100,7 @@
     <div class="container" style="max-width:820px;">
       <span class="badge reveal"><span class="dot"></span> Legal</span>
       <h1 class="section-title reveal">Política de Privacidad</h1>
-      <p class="section-lead reveal">Última actualización: 8 de diciembre de 2026 · Versión 3.1. En Pittahaya tratamos tu privacidad con la misma seriedad con la que diseñamos: con claridad y sin letra pequeña. Esta política explica qué datos recopilamos, con qué base legal, cómo los usamos, con quién los compartimos y qué derechos tienes.</p>
+      <p class="section-lead reveal">Última actualización: 8 de diciembre de 2026 · Versión 3.2. En Pittahaya tratamos tu privacidad con la misma seriedad con la que diseñamos: con claridad y sin letra pequeña. Esta política explica qué datos recopilamos, con qué base legal, cómo los usamos, con quién los compartimos y qué derechos tienes.</p>
       <div class="hr reveal"></div>
 
       <div class="legal-body reveal">
@@ -151,12 +151,12 @@
         <p>No vendemos ni cedemos tus datos. Nos apoyamos en proveedores tecnológicos de confianza que actúan como <b>encargados</b>, solo para operar y bajo deber de confidencialidad:</p>
         <table class="legal-table">
           <tr><th>Proveedor</th><th>Para qué</th><th>Ubicación</th></tr>
-          <tr><td>Supabase</td><td>Almacenamiento seguro de los datos del formulario</td><td>EE. UU.</td></tr>
+          <tr><td>Supabase</td><td>Almacenamiento seguro de los datos del formulario y del CRM (incluidos los leads del asistente de IA)</td><td>EE. UU.</td></tr>
           <tr><td>Resend</td><td>Envío de correos de confirmación y notificación</td><td>EE. UU.</td></tr>
           <tr><td>Cloudflare</td><td>Protección contra spam y bots (Turnstile)</td><td>Global / EE. UU.</td></tr>
           <tr><td>Vercel</td><td>Alojamiento del sitio y analítica anónima del sitio (Web Analytics, sin cookies)</td><td>EE. UU.</td></tr>
           <tr><td>Meta Platforms (WhatsApp, Instagram)</td><td>Recepción y envío de mensajes de WhatsApp Business e Instagram</td><td>EE. UU. (UE: Meta Ireland)</td></tr>
-          <tr><td>Anthropic</td><td>IA (Claude) que genera las respuestas del asistente de WhatsApp e Instagram</td><td>EE. UU.</td></tr>
+          <tr><td>Anthropic</td><td>IA (Claude) que genera las respuestas del asistente de chat de la web, WhatsApp e Instagram</td><td>EE. UU.</td></tr>
           <tr><td>Upstash</td><td>Historial temporal de la conversación del asistente</td><td>EE. UU.</td></tr>
           <tr><td>OpenAI</td><td>Transcripción de notas de voz (solo si está activa)</td><td>EE. UU.</td></tr>
           <tr><td>Telegram</td><td>Aviso interno al equipo de que entró un mensaje (solo si está activo)</td><td>EAU / global</td></tr>
@@ -215,10 +215,11 @@
         <h2 id="comunicaciones">16. Comunicaciones y seguimientos por correo</h2>
         <p>Después de que nos escribes, te enviamos un correo de confirmación y, mientras tu solicitud siga abierta, <b>hasta tres correos breves de seguimiento</b> en las dos semanas siguientes, solo relacionados con lo que nos pediste. Cada uno te dice cómo detenerlos: basta responder <b>BAJA</b> o <b>STOP</b> y dejaremos de enviarlos. No te añadimos a listas de marketing ni boletines sin tu consentimiento expreso por separado, y no compartimos tu correo con terceros para publicidad. Esto se ajusta a la ley antispam de Canadá (CASL) y a la LOPDP.</p>
 
-        <h2 id="whatsapp">17. WhatsApp, Instagram y asistente automático</h2>
-        <p>La atención inicial en nuestras cuentas de <b>WhatsApp Business e Instagram</b> la brinda un <b>asistente virtual con inteligencia artificial</b> desarrollado por Pittahaya. <b>No es una persona.</b> Sus respuestas se generan automáticamente y pueden contener errores; no son una oferta vinculante (ver <a href="terminos.html">Términos</a>, sección 10). Puedes pedir <b>hablar con una persona</b> en cualquier momento y alguien del equipo te responderá en un máximo de 24 horas. Nuestro equipo puede leer las conversaciones, responder manualmente y pausar el asistente.</p>
-        <p><b>Qué datos trata:</b> tu identificador en la plataforma (número de WhatsApp o ID de Instagram), el texto de tus mensajes, la transcripción de tus notas de voz (si esa función está activa) y la fecha, hora y dirección de cada mensaje. Para responderte, el mensaje y el historial reciente se envían a nuestro proveedor de IA (Anthropic), que <b>no usa estos datos para entrenar sus modelos</b> y puede conservarlos hasta 30 días solo para seguridad y prevención de abusos; las notas de voz se transcriben con OpenAI, que no las conserva para ese fin. Los proveedores están en la tabla de la sección 6. Meta, además, trata las conversaciones según sus propias políticas, como responsable independiente.</p>
-        <p><b>Cuánto tiempo:</b> el historial de conversación del asistente guarda como máximo los últimos 10 mensajes y se <b>borra automáticamente tras 24 horas</b> sin actividad; los datos básicos del contacto (fecha, estado y un extracto del último mensaje) se borran a los <b>30 días</b>. Si la conversación se convierte en una solicitud de proyecto, se aplican los plazos de la sección 8. Puedes pedir que eliminemos tus datos por WhatsApp, Instagram, el <a href="contacto.html">formulario de contacto</a> o nuestra <a href="https://pittahaya-chatbot.vercel.app/data-deletion" target="_blank" rel="noopener">página de eliminación de datos</a>; lo haremos en un máximo de 30 días. <b>No envíes</b> contraseñas, datos de tarjeta, datos bancarios ni datos sensibles por estos canales: el asistente nunca los pide.</p>
+        <h2 id="whatsapp">17. Asistente de IA en la web, WhatsApp e Instagram</h2>
+        <p>La atención inicial en el <b>chat de esta web</b> y en nuestras cuentas de <b>WhatsApp Business e Instagram</b> la brinda un <b>asistente virtual con inteligencia artificial</b> desarrollado por Pittahaya. <b>No es una persona.</b> Sus respuestas se generan automáticamente y pueden contener errores; no son una oferta vinculante (ver <a href="terminos.html">Términos</a>, sección 10). Puedes pedir <b>hablar con una persona</b> en cualquier momento y alguien del equipo te responderá en un máximo de 24 horas. Nuestro equipo puede leer las conversaciones, responder manualmente y pausar el asistente.</p>
+        <p><b>Qué datos trata:</b> tu identificador en la plataforma (número de WhatsApp, ID de Instagram o, en la web, un identificador aleatorio de sesión guardado en tu navegador), el texto de tus mensajes, la transcripción de tus notas de voz (si esa función está activa) y la fecha, hora y dirección de cada mensaje. Para responderte, el mensaje y el historial reciente se envían a nuestro proveedor de IA (Anthropic, modelo Claude), que <b>no usa estos datos para entrenar sus modelos</b> y puede conservarlos hasta 30 días solo para seguridad y prevención de abusos; las notas de voz se transcriben con OpenAI, que no las conserva para ese fin. Los proveedores están en la tabla de la sección 6. Meta, además, trata las conversaciones según sus propias políticas, como responsable independiente.</p>
+        <p><b>Datos que guardamos en el CRM:</b> si en la conversación nos das tus datos de contacto (nombre, correo, teléfono, empresa o redes sociales) y aceptas esta política, el asistente los guarda en nuestro CRM (Supabase) junto con un <b>resumen de la conversación</b>, el horario que prefieras y, si corresponde, la transcripción, con el único fin de <b>agendar tu llamada y darte seguimiento</b>. Si pides confirmación, te enviamos un correo (Resend). Estos datos siguen los plazos de la sección 8.</p>
+        <p><b>Cuánto tiempo:</b> el historial de conversación del asistente guarda como máximo los últimos 10 mensajes y se <b>borra automáticamente tras 24 horas</b> sin actividad; los datos básicos del contacto (fecha, estado y un extracto del último mensaje) se borran a los <b>30 días</b>. Si la conversación se convierte en una solicitud de proyecto, se aplican los plazos de la sección 8. Puedes pedir que eliminemos tus datos —incluido lo guardado en el CRM— en el chat, por WhatsApp, Instagram, a <a href="mailto:jfmcorp@jfmcorporation.com">jfmcorp@jfmcorporation.com</a>, el <a href="contacto.html">formulario de contacto</a> o nuestra <a href="https://pittahaya-chatbot.vercel.app/data-deletion" target="_blank" rel="noopener">página de eliminación de datos</a>; lo haremos en un máximo de 30 días. <b>No envíes</b> contraseñas, datos de tarjeta, datos bancarios ni datos sensibles por estos canales: el asistente nunca los pide.</p>
 
         <h3 id="voz">Recepcionista de voz con IA (teléfono y web)</h3>
         <p>Cuando llamas a nuestro número, o pulsas <b>“Hablar con nuestra recepcionista IA”</b> en esta web, te atiende un <b>agente de voz con inteligencia artificial</b>. <b>No es una persona</b> y te lo dice al empezar. La llamada web usa el micrófono de tu navegador solo después de que lo autorices y solo mientras dura la llamada (máximo 5 minutos).</p>
@@ -227,7 +228,7 @@
         <p><b>Proveedores:</b> Retell AI (conversación, grabación y transcripción) y Twilio (línea telefónica y transporte de la voz), ambos en EE. UU., como encargados (sección 6 y transferencias en la sección 7). Las grabaciones y transcripciones se conservan en Retell AI un máximo de <b>90 días</b> y se borran automáticamente; también las eliminamos antes si nos lo pides; los datos que pasan al CRM siguen los plazos de la sección 8.</p>
 
         <h2 id="ia-datos">18. Inteligencia artificial y tus datos</h2>
-        <p>El asistente de chat de esta página web funciona con respuestas predefinidas en tu navegador y no envía tus mensajes a un servicio de IA. En WhatsApp, Instagram y en el recepcionista de voz (teléfono y llamada web) sí usamos IA (sección 17). En todos los casos: compartimos con el proveedor de IA solo lo necesario para responderte, elegimos proveedores que <b>no entrenan sus modelos con tus datos</b>, no tomamos decisiones con efectos jurídicos basadas solo en IA (sección 12) y una persona supervisa las conversaciones y cualquier propuesta o cotización.</p>
+        <p>El asistente de chat de esta web, el de WhatsApp e Instagram (Anthropic Claude, sección 17) y el recepcionista de voz (teléfono y llamada web) usan inteligencia artificial. Al chatear en la web aceptas esta política; tus mensajes se envían al proveedor de IA para generar las respuestas. En todos los casos: compartimos con el proveedor de IA solo lo necesario para responderte, elegimos proveedores que <b>no entrenan sus modelos con tus datos</b>, no tomamos decisiones con efectos jurídicos basadas solo en IA (sección 12) y una persona supervisa las conversaciones y cualquier propuesta o cotización.</p>
 
         <h2 id="otros-paises">19. Personas en otros países</h2>
         <p><b>Quebec:</b> aplicamos también los derechos de la Ley 25 (acceso, rectificación, retiro del consentimiento y portabilidad). <b>Unión Europea / Reino Unido:</b> si nos escribes desde allí, las bases legales descritas en la sección 4 corresponden a las del RGPD (art. 6) y tienes los derechos de acceso, rectificación, supresión, oposición, limitación y portabilidad. <b>Estados Unidos:</b> <b>no vendemos ni "compartimos"</b> datos personales (en el sentido de la CCPA/CPRA u otras leyes estatales), no usamos publicidad dirigida y no tratamos datos sensibles; respetamos las señales Global Privacy Control, aunque por diseño no realizamos el rastreo que esas señales buscan evitar.</p>
@@ -274,6 +275,6 @@
 </footer>
 <script src="assets/analytics.js?v=1" defer></script>
 <script src="assets/app.js?v=m20" defer></script>
-<script src="assets/chatbot.js?v=v21" defer></script>
+<script src="assets/chatbot.js?v=v22" defer></script>
 </body>
 </html>

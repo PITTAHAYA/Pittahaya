@@ -423,6 +423,9 @@ html.js .hero [data-reveal]{
   outline-offset:3px;
 }
 
+.pitahaya-chat__privacy a{color:#e6bf74;text-decoration:none}
+.pitahaya-chat__privacy a:hover{text-decoration:underline}
+
 @media (max-width:620px){
   .demo-footer{
     padding-top:20px !important;
