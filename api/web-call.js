@@ -140,7 +140,9 @@ module.exports = async function handler(req, res) {
       })
     });
     if (!r.ok) {
-      console.error("web-call: Retell create-web-call falló", r.status);
+      // El mensaje de error de Retell no contiene la clave; se recorta por si acaso.
+      const detail = (await r.text().catch(() => "")).replace(/key_[A-Za-z0-9]+/g, "key_***").slice(0, 300);
+      console.error("web-call: Retell create-web-call falló", r.status, detail);
       return sendJson(res, 502, { error: "call_unavailable" });
     }
     const data = await r.json().catch(() => ({}));
