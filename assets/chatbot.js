@@ -1278,7 +1278,8 @@
       .split(/(https?:\/\/[^\s)]+)/g)
       .forEach((part, i) => {
         if (i % 2) {
-          const link = make("a", "", part);
+          // Texto del enlace limpio: "pittahaya.com/privacidad" en vez de la URL completa.
+          const link = make("a", "", part.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, ""));
           link.href = part;
           link.target = "_blank";
           link.rel = "noopener";
