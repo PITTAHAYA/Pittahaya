@@ -43,6 +43,9 @@
   var live = false;
   var busy = false;
   var maxTimer = null;
+  var lastTs = "";
+  // Código corto al final del error para saber qué paso falló (sin datos personales).
+  function fail(code) { setIdle(T.error + " [" + code + "]"); }
 
   function setIdle(msg) {
     live = false;
@@ -83,7 +86,7 @@
           "error-callback": function () { if (!done) { done = true; clearTimeout(timer); reject(new Error("ts_error")); } }
         });
       });
-    }).catch(function () { return ""; }); // el servidor decide si hace falta
+    }).catch(function (e) { lastTs = (e && e.message) || "ts"; return ""; }); // el servidor decide si hace falta
   }
 
   function getClient() {
@@ -104,9 +107,9 @@
       client.on("agent_start_talking", function () { btn.classList.add("is-talking"); });
       client.on("agent_stop_talking", function () { btn.classList.remove("is-talking"); });
       client.on("call_ended", function () { setIdle(T.ended); });
-      client.on("error", function () {
+      client.on("error", function (err) {
         try { client.stopCall(); } catch (e) {}
-        setIdle(T.error);
+        fail("rtc " + String((err && (err.message || err)) || "").slice(0, 60));
       });
       return client;
     });
@@ -136,12 +139,18 @@
             });
           }).then(function (res) {
             if (res.status === 429) { setIdle(T.busy); return; }
-            if (!res.ok) { setIdle(T.error); return; }
+            if (!res.ok) {
+              return res.json().catch(function () { return {}; }).then(function (d) {
+                fail(res.status + (d && d.error ? " " + d.error : "") + (lastTs ? " " + lastTs : ""));
+              });
+            }
             return res.json().then(function (data) {
-              if (!data || !data.accessToken) { setIdle(T.error); return; }
-              return client.startCall({ accessToken: data.accessToken });
+              if (!data || !data.accessToken) { fail("no_token"); return; }
+              return client.startCall({ accessToken: data.accessToken }).catch(function (e) {
+                fail("start " + String((e && (e.message || e.name)) || e).slice(0, 60));
+              });
             });
-          }).catch(function () { setIdle(T.error); });
+          }).catch(function (e) { fail("net " + String((e && (e.message || e.name)) || e).slice(0, 60)); });
         },
         function () { setIdle(T.mic); }
       );
