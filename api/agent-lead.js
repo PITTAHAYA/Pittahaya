@@ -20,7 +20,8 @@ const PRIORITIES = ["hot", "warm", "cold"];
 const NOTE_AUTHOR = "Asistente IA (chat)";
 
 const secretOk = (req) => {
-  const secret = cleanSecret(process.env.CHATBOT_LEAD_SECRET);
+  // Acepta también CRM_LEAD_SECRET (mismo nombre que usa el proyecto del chatbot).
+  const secret = cleanSecret(process.env.CHATBOT_LEAD_SECRET || process.env.CRM_LEAD_SECRET);
   if (secret.length < 24) return false; // sin clave fuerte configurada, se rechaza todo
   const h = String((req.headers || {}).authorization || "");
   const m = h.match(/^\s*Bearer\s+(\S+)\s*$/i);
