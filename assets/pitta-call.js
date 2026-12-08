@@ -1,0 +1,151 @@
+// Botón "Hablar con la recepcionista IA" (llamada web con Retell).
+// El SDK (assets/retell-web-client.js) se carga solo al pulsar, para no pesar en la página.
+(function () {
+  var root = document.getElementById("pitta-call");
+  if (!root) return;
+  var btn = root.querySelector(".pitta-call__btn");
+  var label = root.querySelector(".pitta-call__label");
+  var status = root.querySelector(".pitta-call__status");
+  var tsBox = root.querySelector(".pitta-call__ts");
+  var lang = root.getAttribute("data-lang") === "en" ? "en" : "es";
+  var SITEKEY = "0x4AAAAAADgGWC4hAMxeoWfL";
+  var MAX_MS = 5 * 60 * 1000;
+
+  var T = {
+    es: {
+      start: "Hablar con nuestra recepcionista IA",
+      connecting: "Conectando…",
+      end: "Colgar",
+      idle: "Demo en vivo · usa tu micrófono · máx. 5 minutos",
+      live: "En llamada · habla con naturalidad, en español o inglés",
+      ended: "Llamada terminada. ¡Gracias por probarla!",
+      mic: "Necesitamos permiso para usar tu micrófono.",
+      busy: "Demasiadas pruebas por ahora. Inténtalo más tarde o escríbenos por WhatsApp.",
+      error: "No se pudo conectar. Inténtalo de nuevo en un momento."
+    },
+    en: {
+      start: "Talk to our AI receptionist",
+      connecting: "Connecting…",
+      end: "Hang up",
+      idle: "Live demo · uses your microphone · max 5 minutes",
+      live: "On call · speak naturally, in English or Spanish",
+      ended: "Call ended. Thanks for trying it!",
+      mic: "We need permission to use your microphone.",
+      busy: "Too many demos right now. Try again later or message us on WhatsApp.",
+      error: "Couldn't connect. Please try again in a moment."
+    }
+  }[lang];
+
+  label.textContent = T.start;
+  status.textContent = T.idle;
+
+  var client = null;
+  var live = false;
+  var busy = false;
+  var maxTimer = null;
+
+  function setIdle(msg) {
+    live = false;
+    busy = false;
+    clearTimeout(maxTimer);
+    btn.disabled = false;
+    btn.classList.remove("is-live", "is-talking", "is-connecting");
+    btn.setAttribute("aria-pressed", "false");
+    label.textContent = T.start;
+    status.textContent = msg || T.idle;
+  }
+
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve(window.turnstile);
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement("script");
+      s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      s.async = true;
+      s.onload = function () { resolve(window.turnstile); };
+      s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  // Un widget propio (no el del formulario), invisible salvo que haga falta desafío.
+  function getTurnstileToken() {
+    return loadTurnstile().then(function (ts) {
+      return new Promise(function (resolve, reject) {
+        tsBox.innerHTML = "";
+        var done = false;
+        var timer = setTimeout(function () { if (!done) { done = true; reject(new Error("ts_timeout")); } }, 30000);
+        ts.render(tsBox, {
+          sitekey: SITEKEY,
+          theme: "dark",
+          appearance: "interaction-only",
+          language: lang,
+          callback: function (token) { if (!done) { done = true; clearTimeout(timer); resolve(token); } },
+          "error-callback": function () { if (!done) { done = true; clearTimeout(timer); reject(new Error("ts_error")); } }
+        });
+      });
+    }).catch(function () { return ""; }); // el servidor decide si hace falta
+  }
+
+  function getClient() {
+    if (client) return Promise.resolve(client);
+    return import("./retell-web-client.js").then(function (mod) {
+      client = new mod.RetellWebClient();
+      client.on("call_started", function () {
+        live = true;
+        busy = false;
+        btn.disabled = false;
+        btn.classList.remove("is-connecting");
+        btn.classList.add("is-live");
+        btn.setAttribute("aria-pressed", "true");
+        label.textContent = T.end;
+        status.textContent = T.live;
+        maxTimer = setTimeout(function () { client.stopCall(); }, MAX_MS); // tope de la demo
+      });
+      client.on("agent_start_talking", function () { btn.classList.add("is-talking"); });
+      client.on("agent_stop_talking", function () { btn.classList.remove("is-talking"); });
+      client.on("call_ended", function () { setIdle(T.ended); });
+      client.on("error", function () {
+        try { client.stopCall(); } catch (e) {}
+        setIdle(T.error);
+      });
+      return client;
+    });
+  }
+
+  btn.addEventListener("click", function () {
+    if (live) { client.stopCall(); return; }
+    if (busy) return;
+    busy = true;
+    btn.disabled = true;
+    btn.classList.add("is-connecting");
+    label.textContent = T.connecting;
+    status.textContent = T.connecting;
+
+    var md = navigator.mediaDevices;
+    if (!md || !md.getUserMedia) { setIdle(T.mic); return; }
+
+    md.getUserMedia({ audio: true })
+      .then(function (s) { s.getTracks().forEach(function (t) { t.stop(); }); })
+      .then(
+        function () {
+          return Promise.all([getTurnstileToken(), getClient()]).then(function (r) {
+            return fetch("/api/web-call", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ lang: lang, turnstileToken: r[0] || undefined })
+            });
+          }).then(function (res) {
+            if (res.status === 429) { setIdle(T.busy); return; }
+            if (!res.ok) { setIdle(T.error); return; }
+            return res.json().then(function (data) {
+              if (!data || !data.accessToken) { setIdle(T.error); return; }
+              return client.startCall({ accessToken: data.accessToken });
+            });
+          }).catch(function () { setIdle(T.error); });
+        },
+        function () { setIdle(T.mic); }
+      );
+  });
+
+  window.addEventListener("pagehide", function () { if (live && client) client.stopCall(); });
+})();
