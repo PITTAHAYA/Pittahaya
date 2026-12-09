@@ -21,7 +21,9 @@
       ended: "Llamada terminada. ¡Gracias por probarla!",
       mic: "Necesitamos permiso para usar tu micrófono.",
       busy: "Demasiadas pruebas por ahora. Inténtalo más tarde o escríbenos por WhatsApp.",
-      error: "No se pudo conectar. Inténtalo de nuevo en un momento."
+      error: "La recepcionista no está disponible ahora mismo. Inténtalo en un momento o escríbenos por WhatsApp.",
+      net: "Tu conexión a internet parece inestable. Revisa tu wifi o tus datos y vuelve a intentarlo.",
+      offline: "Parece que no tienes conexión a internet. Conéctate y vuelve a intentarlo."
     },
     en: {
       start: "Talk to our AI receptionist",
@@ -32,7 +34,9 @@
       ended: "Call ended. Thanks for trying it!",
       mic: "We need permission to use your microphone.",
       busy: "Too many demos right now. Try again later or message us on WhatsApp.",
-      error: "Couldn't connect. Please try again in a moment."
+      error: "Our receptionist isn't available right now. Please try again in a moment or message us on WhatsApp.",
+      net: "Your internet connection seems unstable. Check your wifi or data and try again.",
+      offline: "It looks like you're offline. Connect to the internet and try again."
     }
   }[lang];
 
@@ -45,7 +49,11 @@
   var maxTimer = null;
   var lastTs = "";
   // Código corto al final del error para saber qué paso falló (sin datos personales).
-  function fail(code) { setIdle(T.error + " [" + code + "]"); }
+  // Mensaje amable para el visitante; el detalle técnico solo va a la consola.
+  function fail(code, kind) {
+    try { console.warn("pitta-call:", code); } catch (e) {}
+    setIdle(!navigator.onLine ? T.offline : kind === "net" ? T.net : T.error);
+  }
 
   function setIdle(msg) {
     live = false;
@@ -131,7 +139,7 @@
       client.on("call_ended", function () { setIdle(T.ended); });
       client.on("error", function (err) {
         try { client.stopCall(); } catch (e) {}
-        fail("rtc " + String((err && (err.message || err)) || "").slice(0, 60));
+        fail("rtc " + String((err && (err.message || err)) || "").slice(0, 60), "net");
       });
       return client;
     });
@@ -147,6 +155,7 @@
     status.textContent = T.connecting;
 
     var md = navigator.mediaDevices;
+    if (!navigator.onLine) { setIdle(T.offline); return; }
     if (!md || !md.getUserMedia) { setIdle(T.mic); return; }
 
     md.getUserMedia({ audio: true })
@@ -175,10 +184,10 @@
                 transport: data.transport,
                 iceServers: data.iceServers
               }).catch(function (e) {
-                fail("start " + String((e && (e.message || e.name)) || e).slice(0, 60));
+                fail("start " + String((e && (e.message || e.name)) || e).slice(0, 60), "net");
               });
             });
-          }).catch(function (e) { resetTurnstile(); fail("net " + String((e && (e.message || e.name)) || e).slice(0, 60)); });
+          }).catch(function (e) { resetTurnstile(); fail("net " + String((e && (e.message || e.name)) || e).slice(0, 60), "net"); });
         },
         function () { setIdle(T.mic); }
       );
