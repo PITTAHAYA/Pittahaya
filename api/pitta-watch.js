@@ -7,7 +7,7 @@
 // Seguridad: exige CRON_SECRET (como el cron de seguimientos).
 // ============================================================
 const crypto = require("crypto");
-const { runPitta, getSetting, setSetting } = require("../lib/pitta-agent.js");
+const { runPitta, getSetting, setSetting, pittaEnabled } = require("../lib/pitta-agent.js");
 const { sb } = require("../lib/lead-core.js");
 const { deliver, tg } = require("./telegram.js");
 
@@ -21,6 +21,7 @@ module.exports = async function handler(req, res) {
   const chat = process.env.TELEGRAM_CHAT_ID;
   if (!process.env.TELEGRAM_BOT_TOKEN || !chat) return res.status(200).json({ ok: true, skipped: "telegram_not_configured" });
 
+  if (!(await pittaEnabled())) return res.status(200).json({ ok: true, skipped: "pitta_off" });
   const state = await getSetting("pitta:state", {});
   const now = new Date();
   const out = { newLeads: 0, brief: false };

@@ -6,7 +6,7 @@
 // · Botones ✅ / ✖️ para aprobar o descartar lo que PITTA preparó.
 // ============================================================
 const crypto = require("crypto");
-const { runPitta, approvePending, getSetting, setSetting } = require("../lib/pitta-agent.js");
+const { runPitta, approvePending, getSetting, setSetting, pittaEnabled } = require("../lib/pitta-agent.js");
 
 const TOKEN = () => process.env.TELEGRAM_BOT_TOKEN || "";
 const OWNER = () => String(process.env.TELEGRAM_CHAT_ID || "");
@@ -56,6 +56,8 @@ module.exports = async function handler(req, res) {
     }
     const text = String(m.text || "").trim();
     if (!text) return res.status(200).end();
+    if (/^\/(on|encender)$/i.test(text)) { await setSetting("pitta:enabled", { on: true, at: new Date().toISOString() }); await tg("sendMessage", { chat_id: chatId, text: "PITTA encendida ✨" }); return res.status(200).end(); }
+    if (/^\/(off|apagar)$/i.test(text)) { await setSetting("pitta:enabled", { on: false, at: new Date().toISOString() }); await tg("sendMessage", { chat_id: chatId, text: "PITTA apagada. No gasto nada hasta que me enciendas (/on)." }); return res.status(200).end(); }
     if (text === "/start") { await tg("sendMessage", { chat_id: chatId, text: "PITTA en línea, Juan. Pregúntame o pídeme lo que necesites: \"¿qué tengo hoy?\", \"escríbele a Mario\", \"agenda a Sofía el viernes 10am\"." }); return res.status(200).end(); }
     await tg("sendChatAction", { chat_id: chatId, action: "typing" });
     const lang = /^[\x00-\x7F]*$/.test(text) && /\b(the|what|who|how|send|today|please|my)\b/i.test(text) ? "en" : "es";

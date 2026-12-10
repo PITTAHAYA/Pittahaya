@@ -1485,7 +1485,8 @@ async function getPittaBrief(req, res) {
     payments_owed: f.owed.slice(0, 5).map(o => ({ name: o.name, pending: o.pending, currency: o.currency })),
     open_pipeline_value: f.pipeline, total_clients: f.total
   };
-  let text = await pittaLLM(PITTA_SYS(lang),
+  const pOn = await require('../lib/pitta-agent.js').pittaEnabled().catch(() => false);
+  let text = !pOn ? null : await pittaLLM(PITTA_SYS(lang),
     `Write Juan's spoken morning briefing (max 90 words, 3-5 short sentences) from this CRM data. Start with a greeting for the time of day using his name. Prioritize: who is waiting for a first reply, meetings, clients going silent (say their names and how many days), money owed. End with the single most valuable next action. Data: ${JSON.stringify(facts)}`, 400);
   if (!text) {
     const en = lang === 'en', h = Number(facts.hour_local);
@@ -1499,7 +1500,7 @@ async function getPittaBrief(req, res) {
     if (parts.length === 1) parts.push(en ? 'Everything is under control.' : 'Todo está bajo control.');
     text = parts.join(' ');
   }
-  return res.status(200).json({ text, ai: !!process.env.LLM_API_KEY, forgotten: f.forgotten, meetings: f.meetings, new24: f.new24, owed: f.owed, uncontacted: f.uncontacted, pipeline: f.pipeline });
+  return res.status(200).json({ text, ai: pOn && !!process.env.LLM_API_KEY, on: pOn, forgotten: f.forgotten, meetings: f.meetings, new24: f.new24, owed: f.owed, uncontacted: f.uncontacted, pipeline: f.pipeline });
 }
 
 async function postPittaAsk(req, res) {
@@ -1540,7 +1541,8 @@ async function postPittaCommand(req, res) {
   if (!q) return res.status(400).json({ error: 'Orden vacía' });
   const f = await pittaFacts();
   const local = pittaLocalIntent(q, f.leads, lang);
-  if (process.env.LLM_API_KEY && !(local && ['open', 'whatsapp', 'email', 'call'].includes(local.action.type))) {
+  const pOn = await require('../lib/pitta-agent.js').pittaEnabled().catch(() => false);
+  if (pOn && process.env.LLM_API_KEY && !(local && ['open', 'whatsapp', 'email', 'call'].includes(local.action.type))) {
     try {
       const { runPitta } = require('../lib/pitta-agent.js');
       const hist = Array.isArray(req.body && req.body.history) ? req.body.history.slice(-8).filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: sanitize(m.content, 1500) || '' })) : [];
@@ -1550,8 +1552,8 @@ async function postPittaCommand(req, res) {
     } catch (e) { console.error('pitta_agent', e.message); }
   }
   if (local && local.action && local.action.lead_id) { const l = f.leads.find(x => x.id === local.action.lead_id); local.lead = { id: l.id, name: l.name, phone: l.phone, email: l.email, country: l.country, status: l.status }; }
-  if (!process.env.LLM_API_KEY) {
-    return res.status(200).json(local || { say: lang === 'en' ? 'I understood the client but not the action. Try: open, WhatsApp, email, call or mark contacted.' : 'Entiendo órdenes como: abre, escríbele por WhatsApp, correo, llama o marca contactado a un cliente. Para conversar libremente necesito la clave de IA.', action: { type: 'none' } });
+  if (!pOn || !process.env.LLM_API_KEY) {
+    return res.status(200).json(local || { say: !pOn ? (lang === 'en' ? 'I am asleep to save budget. I can still open, message or call a client by name. Turn me on with the switch for everything else.' : 'Estoy dormida para no gastar. Aun así puedo abrir, escribir o llamar a un cliente por su nombre. Enciéndeme con el interruptor para todo lo demás.') : lang === 'en' ? 'I understood the client but not the action. Try: open, WhatsApp, email, call or mark contacted.' : 'Entiendo órdenes como: abre, escríbele por WhatsApp, correo, llama o marca contactado a un cliente. Para conversar libremente necesito la clave de IA.', action: { type: 'none' } });
   }
   const compact = f.leads.slice(0, 220).map(l => ({ id: l.id, n: l.name, co: l.company, st: l.status, pr: l.priority, sv: l.service, c: l.country, v: Number(l.deal_value) || 0, paid: Number(l.amount_paid) || 0, created: String(l.created_at).slice(0, 10), next: l.next_followup, ph: l.phone ? 1 : 0, em: l.email ? 1 : 0 }));
   const out = await pittaLLM(PITTA_SYS(lang) + ` You can also ACT. Reply with STRICT JSON only, no prose outside JSON: {"say": string (max 70 words, spoken aloud), "action": {"type": one of ${JSON.stringify(PITTA_ACTIONS)}, "lead_id": string|null, "stage": one of ["new","contacted","qualified","proposal_sent","won","lost"]|null, "draft": string|null (message text for whatsapp/email in the client's language)}}. Use type "none" when Juan only asks a question. Only use lead_id values from the data.`,
@@ -1567,6 +1569,18 @@ async function postPittaCommand(req, res) {
 }
 
 
+async function getPittaPower(req, res) {
+  const { pittaEnabled } = require('../lib/pitta-agent.js');
+  return res.status(200).json({ on: await pittaEnabled(), hasKey: !!process.env.LLM_API_KEY });
+}
+async function postPittaPower(req, res) {
+  const { setSetting } = require('../lib/pitta-agent.js');
+  const on = !!(req.body && req.body.on);
+  await setSetting('pitta:enabled', { on, at: new Date().toISOString() });
+  // Al encender, empieza a vigilar desde ahora (no procesa leads viejos de golpe).
+  if (on) { const { getSetting } = require('../lib/pitta-agent.js'); const st = await getSetting('pitta:state', {}); await setSetting('pitta:state', { ...st, lastCheck: new Date().toISOString() }); }
+  return res.status(200).json({ on });
+}
 async function postPittaApprove(req, res) {
   const { approvePending } = require('../lib/pitta-agent.js');
   const id = String((req.body && req.body.id) || '').replace(/[^a-f0-9]/g, '').slice(0, 24);
@@ -1677,6 +1691,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET'  && action === 'pitta-brief') return await getPittaBrief(req, res);
     if (req.method === 'POST' && action === 'pitta-ask') return await postPittaAsk(req, res);
     if (req.method === 'POST' && action === 'pitta-command') return await postPittaCommand(req, res);
+    if (req.method === 'GET'  && action === 'pitta-power') return await getPittaPower(req, res);
+    if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-approve') return await postPittaApprove(req, res);
     if (req.method === 'POST' && action === 'pitta-telegram-setup') return await postPittaTelegramSetup(req, res);
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);

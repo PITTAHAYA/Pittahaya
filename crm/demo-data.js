@@ -122,6 +122,8 @@
       if (a === 'lead-autofollow') leads.forEach(function (l) { if (l.id === (params.id || body.id)) l.autofollow = body.autofollow !== false; });
       if (a === 'run-followups') return { ok: true, enabled: true, sent: 2, considered: 11, details: [] };
       if (a === 'autopilot') return { enabled: true };
+      if (a === 'pitta-power') return { on: !!body.on };
+      if (a === 'pitta-approve') return { ok: true, text: body.approve ? '✅ Enviado (demo)' : 'Descartado (demo)' };
       if (a === 'pitta-command') {
         var e3 = body.lang === 'en', t3 = String(body.q || '').toLowerCase();
         if (/(resumen|briefing|qué tengo|que tengo|today|my day)/.test(t3)) return { say: '', action: { type: 'briefing' } };
@@ -212,6 +214,7 @@
           text: en ? g + ', Juan. Three new leads came in, and Camila Herrera has been waiting for your reply. You have a call with Olivia Chen tomorrow at ten. We haven\'t heard from Charlotte Moreau in five days, and her proposal is worth six thousand four hundred. My suggestion: send Camila a WhatsApp now, then nudge Charlotte.'
                    : g + ', Juan. Entraron tres leads nuevos y Camila Herrera está esperando tu respuesta. Mañana a las diez tienes llamada con Olivia Chen. No sabemos nada de Charlotte Moreau hace cinco días, y su propuesta vale seis mil cuatrocientos. Mi sugerencia: escríbele ya a Camila por WhatsApp y luego dale un empujón a Charlotte.' };
       }
+      case 'pitta-power': return { on: true, hasKey: true };
       case 'calendar-url': return { url: 'https://www.pittahaya.com/api/calendar?token=demo' };
       case 'settings': return { settings: {} };
       case 'whoami': return { role: 'admin' };
