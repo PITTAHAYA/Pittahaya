@@ -401,3 +401,34 @@ a{ color:inherit; }
 .of__vivo i{width:6px;height:6px;border-radius:50%;background:#9fce3a;box-shadow:0 0 8px #9fce3a}
 .of__obra--real img{object-position:12% 50%}
 .of__obra--real.of__obra--sf img{object-position:58% 70%}
+
+/* ── Servicios detallados ── */
+.of__riel--srv .of__lista{ flex:1; }
+.of__quiero{ align-self:flex-start; display:inline-flex; gap:8px; align-items:center; padding:10px 16px; border-radius:100px; border:1px solid rgba(159,206,58,.45); color:#d9f29a; font-size:14px; font-weight:500; text-decoration:none; transition:background .3s ease; }
+.of__quiero:hover{ background:rgba(159,206,58,.14); }
+.of__quiero i{ font-style:normal; }
+@media (min-width:1080px){ .of__riel--srv{ grid-auto-columns:minmax(0,1fr); } .of__riel--srv .of__puerta{ padding:22px; } .of__riel--srv .of__nombre{ font-size:22px; } }
+
+/* ── Dolor → solución ── */
+.of__dol{ list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
+.of__dol li{ display:grid; grid-template-columns:40px 1fr; column-gap:12px; padding:18px; border:1px solid rgba(244,239,230,.12); border-radius:18px; background:rgba(244,239,230,.025); }
+.of__dol-i{ grid-row:span 2; font-size:26px; line-height:1; }
+.of__dol p{ margin:0; font-size:15px; line-height:1.4; }
+.of__dol small{ display:block; font-family:var(--mono); font-size:9px; letter-spacing:.18em; text-transform:uppercase; margin-bottom:3px; }
+.of__dol-a{ color:rgba(244,239,230,.5); text-decoration:line-through; text-decoration-color:rgba(255,92,156,.5); }
+.of__dol-a small{ color:#ff5c9c; }
+.of__dol-b{ margin-top:10px!important; color:#f4efe6; font-family:var(--serif); font-size:18px!important; }
+.of__dol-b small{ color:#9fce3a; font-family:var(--mono); }
+@media (max-width:760px){ .of__dol{ grid-template-columns:1fr; gap:8px; } .of__dol li{ padding:14px; } .of__dol-b{ font-size:16px!important; margin-top:6px!important; } }
+
+/* ── Una noche ── */
+.of__noche{ list-style:none; margin:0; padding:0 0 0 18px; border-left:1px solid rgba(159,206,58,.35); display:grid; gap:14px; max-width:640px; }
+.of__noche li{ position:relative; display:grid; grid-template-columns:76px 1fr; gap:10px; font-size:15px; line-height:1.45; color:rgba(244,239,230,.85); }
+.of__noche li::before{ content:""; position:absolute; left:-23px; top:7px; width:9px; height:9px; border-radius:50%; background:#9fce3a; box-shadow:0 0 10px rgba(159,206,58,.7); }
+.of__noche time{ font-family:var(--mono); font-size:12px; color:#9fce3a; padding-top:2px; }
+.of__noche-pie{ margin:18px 0 0; font-family:var(--mono); font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:#ff5c9c; }
+
+/* ── Para quién ── */
+.of__para{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
+.of__para li{ padding:9px 14px; border-radius:100px; border:1px solid rgba(244,239,230,.14); background:rgba(244,239,230,.03); font-size:14px; color:rgba(244,239,230,.85); }
+@media (max-width:760px){ .of__para li{ font-size:13px; padding:7px 11px; } }
