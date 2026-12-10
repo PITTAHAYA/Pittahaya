@@ -5,7 +5,7 @@
 // llamada si hay hora y avisa al dueño. Nunca se expone en el navegador.
 const {
   cleanText, cleanMessage, isEmail, sendJson, getClientIp, parseBody,
-  insertLead, sendAdminNotification
+  insertLead, sendAdminNotification, buildConsent
 } = require("./submit-lead.js")._shared;
 const {
   cleanSecret, safeEqual, makeLimiter, addNote, patchLead, findLead,
@@ -135,7 +135,9 @@ module.exports = async function handler(req, res) {
       if (empty(lead.social) && social) fill.social = social;
       if (lead.status === "lost") fill.status = "contacted";
       if (Object.keys(fill).length) await patchLead(leadId, fill).catch((e) => console.warn("agent_lead_fill_failed", e.message));
-      await patchLead(leadId, { privacy_consent: true, consent_at: nowIso }).catch(() => {});
+      // Prueba de consentimiento completa; si falta una columna se avisa (no se calla).
+      await patchLead(leadId, buildConsent({ accepted: true, source: "chat", lang, ip: null, userAgent: "pittahaya-chatbot-" + channel }))
+        .catch((e) => console.error("[CONSENT-NOT-SAVED] chat patch:", e.message));
       lead = { ...lead, ...fill };
     } else {
       lead = {
@@ -156,8 +158,7 @@ module.exports = async function handler(req, res) {
         utm_source: `chatbot-${channel}`,
         utm_medium: "chat",
         utm_campaign: null,
-        privacy_consent: true,
-        consent_at: nowIso
+        ...buildConsent({ accepted: true, source: "chat", lang, ip: null, userAgent: "pittahaya-chatbot-" + channel })
       };
       const saved = await insertLead(lead);
       leadId = saved && saved.id;

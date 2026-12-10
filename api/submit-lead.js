@@ -118,6 +118,46 @@ const parseBody = async (req) => {
   throw new Error("unsupported_content_type");
 };
 
+
+// ── Prueba de consentimiento (LOPDP Art. 8 / PIPEDA) ─────────────
+// Un solo lugar define QUÉ se guarda como prueba. El texto y la versión los
+// pone el servidor (nunca se confía en lo que mande el navegador).
+const CONSENT_VERSION = "3.3"; // Política de Privacidad 3.3 y Términos 3.3
+const CONSENT_TEXTS = {
+  form: {
+    es: "He leído y acepto la Política de Privacidad y los Términos. Autorizo el tratamiento de mis datos para responder a mi solicitud.",
+    en: "I have read and accept the Privacy Policy and Terms. I consent to the processing of my data to handle my request."
+  },
+  chat: {
+    es: "Acepto la Política de Privacidad y los Términos.",
+    en: "I accept the Privacy Policy and the Terms."
+  },
+  web_call: {
+    es: "Hablarás con una IA y la llamada se graba. Acepto los Términos y la Política de Privacidad.",
+    en: "You'll talk to an AI and the call is recorded. I accept the Terms and the Privacy Policy."
+  },
+  voice_agent: {
+    es: "Consentimiento verbal dado al agente de voz IA durante la llamada (Política de Privacidad y Términos).",
+    en: "Verbal consent given to the AI voice agent during the call (Privacy Policy and Terms)."
+  }
+};
+const buildConsent = ({ accepted, source, lang, ip, userAgent }) => {
+  const ok = accepted === true;
+  const l = lang === "en" ? "en" : "es";
+  const src = CONSENT_TEXTS[source] ? source : "form";
+  return {
+    privacy_consent: ok,
+    consent_at: ok ? new Date().toISOString() : null,            // hora del servidor
+    consent_version: ok ? CONSENT_VERSION : null,
+    consent_text: ok ? CONSENT_TEXTS[src][l] : null,
+    consent_source: ok ? src : null,
+    consent_lang: ok ? l : null,
+    consent_ip: ok ? (cleanText(ip, 80) || null) : null,
+    consent_user_agent: ok ? (cleanText(userAgent, 300) || null) : null
+  };
+};
+const CONSENT_FIELDS = ["privacy_consent", "consent_at", "consent_version", "consent_text", "consent_source", "consent_lang", "consent_ip", "consent_user_agent"];
+
 const mapLead = (body, req) => {
   const service = cleanText(body.service || body.servicio || body.plan || body.need, 120);
   // The contact form's "what you need" dropdown is the client's selection —
@@ -146,17 +186,25 @@ const mapLead = (body, req) => {
     utm_source: cleanText(body.utm_source, 100) || null,
     utm_medium: cleanText(body.utm_medium, 100) || null,
     utm_campaign: cleanText(body.utm_campaign, 100) || null,
-    // Proof of privacy consent (LOPDP/PIPEDA). Optional columns — insertLead
-    // strips these and retries if the DB hasn't been migrated yet.
-    privacy_consent: body.privacy_consent === "yes" || body.privacy_consent === true || body.privacy_consent === "true",
-    consent_at: (body.privacy_consent === "yes" || body.privacy_consent === true || body.privacy_consent === "true")
-      ? new Date().toISOString() // hora del servidor: prueba de consentimiento fiable
-      : null
+    // Prueba completa del consentimiento (ver buildConsent).
+    ...buildConsent({
+      accepted: body.privacy_consent === "yes" || body.privacy_consent === true || body.privacy_consent === "true",
+      source: "form",
+      lang: /\/en\//.test(String(body.source_page || req.headers.referer || "")) ? "en" : "es",
+      ip: getClientIp(req),
+      userAgent: req.headers["user-agent"]
+    })
   };
 };
 
-// Optional lead columns that may not exist before the consent migration runs.
-const OPTIONAL_LEAD_FIELDS = ["privacy_consent", "consent_at", "social"];
+// Columnas que podrían no existir si aún no se corrió la migración. Si falta
+// alguna, se quita SOLO esa (no todas) para no perder el lead, y se registra un
+// error visible [CONSENT-NOT-SAVED] — el aviso también va en el correo admin.
+const OPTIONAL_LEAD_FIELDS = [...CONSENT_FIELDS, "social"];
+const missingColumnOf = (details) => {
+  const m = /'([a-z_]+)' column/i.exec(details || "") || /column "?([a-z_]+)"? (?:of relation|does not exist)/i.exec(details || "");
+  return m ? m[1] : null;
+};
 
 const insertLead = async (lead, allowRetry = true) => {
   const supabaseUrl = normalizeSupabaseUrl(process.env.SUPABASE_URL);
@@ -198,16 +246,18 @@ const insertLead = async (lead, allowRetry = true) => {
       error.message = "supabase_table_missing";
     } else if (error.supabaseCode === "PGRST204" || error.details.toLowerCase().includes("column")) {
       error.message = "supabase_schema_mismatch";
-      // Graceful fallback: the consent columns may not exist yet. Strip the
-      // optional fields and retry once so the lead is never lost before the
-      // migration runs (the consent is still recorded in the admin email).
-      if (allowRetry) {
-        const stripped = { ...lead };
-        let removed = false;
-        for (const f of OPTIONAL_LEAD_FIELDS) {
-          if (f in stripped) { delete stripped[f]; removed = true; }
+      // Quita solo la columna que Supabase dice que falta y reintenta (máx. 10).
+      const col = missingColumnOf(error.details);
+      if (allowRetry !== false && col && col in lead && OPTIONAL_LEAD_FIELDS.includes(col)) {
+        const dropped = [...(lead.__dropped || []), col];
+        if (CONSENT_FIELDS.includes(col)) {
+          console.error("[CONSENT-NOT-SAVED] Falta la columna leads." + col + " — corre sql/crm-consent-upgrade.sql en Supabase. El lead se guarda igual.");
         }
-        if (removed) return insertLead(stripped, false);
+        const next = { ...lead };
+        delete next[col];
+        Object.defineProperty(next, "__dropped", { value: dropped, enumerable: false });
+        const tries = typeof allowRetry === "number" ? allowRetry : 10;
+        if (tries > 0) return insertLead(next, tries - 1);
       }
     }
 
@@ -221,7 +271,9 @@ const insertLead = async (lead, allowRetry = true) => {
   }
 
   const data = text ? JSON.parse(text) : [];
-  return Array.isArray(data) ? data[0] : data;
+  const row = Array.isArray(data) ? data[0] : data;
+  if (row && lead.__dropped && lead.__dropped.length) Object.defineProperty(row, "droppedColumns", { value: lead.__dropped, enumerable: false });
+  return row;
 };
 
 const sendAdminNotification = async (lead, leadId) => {
@@ -251,7 +303,7 @@ const sendAdminNotification = async (lead, leadId) => {
           ${row("Mensaje", `<span style="color:#374151;font-weight:400">${escapeHtml(lead.message).replace(/\n/g, "<br>")}</span>`)}
           ${row("Fuente", `<span style="color:#9ca3af;font-weight:400;font-size:12px">${safe.source_page || "—"}</span>`)}
           ${row("Consentimiento", lead.privacy_consent
-            ? `<span style="color:#16a34a">✓ Aceptó Política de Privacidad y Términos</span>${lead.consent_at ? `<span style="color:#9ca3af;font-weight:400;font-size:12px"> · ${escapeHtml(String(lead.consent_at))}</span>` : ""}`
+            ? `<span style="color:#16a34a">✓ Aceptó Política de Privacidad y Términos${lead.consent_version ? " v" + escapeHtml(lead.consent_version) : ""}</span>${lead.consent_at ? `<span style="color:#9ca3af;font-weight:400;font-size:12px"> · ${escapeHtml(String(lead.consent_at))}${lead.consent_source ? " · " + escapeHtml(lead.consent_source) : ""}</span>` : ""}${lead.__consentWarning ? `<div style="color:#dc2626;font-size:12px;margin-top:4px">⚠ ${escapeHtml(lead.__consentWarning)}</div>` : ""}`
             : `<span style="color:#9ca3af;font-weight:400">—</span>`)}
         </table>
         ${leadId ? `<a href="${escapeHtml(crmUrl)}" style="display:inline-block;margin-top:22px;background:linear-gradient(135deg,#e6bf74,#e83487);color:#fff;text-decoration:none;font-weight:700;padding:11px 22px;border-radius:8px;font-size:14px">Ver lead en el CRM →</a>` : ""}
@@ -488,6 +540,8 @@ module.exports = async function handler(req, res) {
   try {
     const savedLead = await insertLead(lead);
     const leadId = savedLead?.id || null;
+    const lostConsent = (savedLead?.droppedColumns || []).filter(c => CONSENT_FIELDS.includes(c));
+    if (lostConsent.length) lead.__consentWarning = "La base no guardó: " + lostConsent.join(", ") + ". Corre sql/crm-consent-upgrade.sql en Supabase.";
     // Notify you, and auto-confirm to the customer. Both are best-effort and
     // run in parallel; neither can break the lead save (errors are caught).
     await Promise.allSettled([
@@ -521,6 +575,8 @@ module.exports = async function handler(req, res) {
 // Shared with api/voice-lead.js (AI phone agent) so both paths save leads and
 // send emails exactly the same way.
 module.exports._shared = {
+  consentLostWarning: (saved) => { const l = ((saved && saved.droppedColumns) || []).filter(c => CONSENT_FIELDS.includes(c)); return l.length ? "La base no guardó: " + l.join(", ") + ". Corre sql/crm-consent-upgrade.sql en Supabase." : null; },
+  buildConsent, CONSENT_FIELDS, CONSENT_VERSION,
   cleanText, cleanMessage, isEmail, sendJson, getClientIp, parseBody,
   insertLead, sendAdminNotification, sendLeadConfirmation, responseHeaders
 };
