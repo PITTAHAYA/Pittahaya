@@ -122,6 +122,16 @@
       if (a === 'lead-autofollow') leads.forEach(function (l) { if (l.id === (params.id || body.id)) l.autofollow = body.autofollow !== false; });
       if (a === 'run-followups') return { ok: true, enabled: true, sent: 2, considered: 11, details: [] };
       if (a === 'autopilot') return { enabled: true };
+      if (a === 'pitta-ask') {
+        var en2 = body.lang === 'en', q = String(body.q || '').toLowerCase();
+        var hit = leads.filter(function (l) { return q.indexOf(l.name.split(' ')[0].toLowerCase()) > -1; })[0];
+        if (hit) return { ai: true, mentioned: [{ id: hit.id, name: hit.name, country: hit.country }], answer: en2
+          ? hit.name + ' from ' + hit.company + ' is at the ' + hit.status.replace('_', ' ') + ' stage, interested in ' + hit.service + '. Last activity was a few days ago. I would send a short, warm follow-up today and propose a 15-minute call.'
+          : hit.name + ' de ' + hit.company + ' está en etapa ' + hit.status.replace('_', ' ') + ', interesado en ' + hit.service + '. La última actividad fue hace unos días. Te sugiero un seguimiento corto y cálido hoy, proponiendo una llamada de 15 minutos.' };
+        return { ai: true, mentioned: [{ id: leads[1].id, name: leads[1].name, country: leads[1].country }], answer: en2
+          ? 'Liam Bennett still owes you 3,600 CAD and Diego Cordero 1,950 USD. Liam is four days overdue, so he is the priority: send the reminder today.'
+          : 'Liam Bennett todavía te debe 3.600 CAD y Diego Cordero 1.950 USD. Liam ya está cuatro días vencido, así que es la prioridad: mándale el recordatorio hoy.' };
+      }
       return { ok: true, demo: true };
     }
     switch (a) {
@@ -180,6 +190,16 @@
             { day: 5, channel: 'call', goal: en ? 'Close' : 'Cerrar', message: en ? 'Quick call to lock the start date and kickoff.' : 'Llamada breve para fijar fecha de inicio y arranque.' }
           ] } };
       }
+      case 'pitta-brief': {
+        var en = params.lang === 'en', h = new Date().getHours();
+        var g = en ? (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
+        var ghosts = leads.filter(function (l) { return ['contacted', 'qualified', 'proposal_sent'].indexOf(l.status) > -1; }).slice(0, 3)
+          .map(function (l, i) { return { id: l.id, name: l.name, company: l.company, status: l.status, country: l.country, days: [6, 5, 4][i], deal_value: l.deal_value, phone: l.phone, email: l.email, service: l.service }; });
+        return { ai: true, forgotten: ghosts, meetings: [], uncontacted: leads.filter(function (l) { return l.status === 'new'; }).length,
+          text: en ? g + ', Juan. Three new leads came in, and Camila Herrera has been waiting for your reply. You have a call with Olivia Chen tomorrow at ten. We haven\'t heard from Charlotte Moreau in five days, and her proposal is worth six thousand four hundred. My suggestion: send Camila a WhatsApp now, then nudge Charlotte.'
+                   : g + ', Juan. Entraron tres leads nuevos y Camila Herrera está esperando tu respuesta. Mañana a las diez tienes llamada con Olivia Chen. No sabemos nada de Charlotte Moreau hace cinco días, y su propuesta vale seis mil cuatrocientos. Mi sugerencia: escríbele ya a Camila por WhatsApp y luego dale un empujón a Charlotte.' };
+      }
+      case 'calendar-url': return { url: 'https://www.pittahaya.com/api/calendar?token=demo' };
       case 'settings': return { settings: {} };
       case 'whoami': return { role: 'admin' };
       default: return {};

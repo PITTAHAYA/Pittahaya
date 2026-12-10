@@ -969,6 +969,51 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(232,201,122,.0
  input,select,textarea{font-size:16px!important}
  .finance-section,.fiscal-section{padding:16px!important;margin-top:14px!important}
 }
+
+/* ══ PITTA ══ */
+.pitta{position:relative;overflow:hidden;display:flex;gap:22px;align-items:center;padding:22px 26px;border-radius:26px;
+ background:radial-gradient(600px 300px at 10% 50%,rgba(232,52,135,.16),transparent 70%),linear-gradient(120deg,rgba(201,148,58,.12),rgba(20,16,22,.75));
+ border:1px solid rgba(232,201,122,.2);box-shadow:0 40px 90px -50px rgba(232,52,135,.7)}
+.pitta::after{content:"";position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.015) 0 1px,transparent 1px 3px)}
+.pt-orb-wrap{position:relative;flex-shrink:0;width:200px;height:200px;cursor:pointer}
+.pt-orb-wrap canvas{width:100%;height:100%}
+.pt-name{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:10px;letter-spacing:.6em;color:#f6e3b4;text-indent:.6em}
+.pt-body{flex:1;min-width:0;position:relative;z-index:1}
+.pt-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pt-top .td-score{margin-left:auto;width:70px;height:70px}.pt-top .td-score b{font-size:24px}.pt-top .td-score span{font-size:7.5px}
+.pt-status{display:inline-flex;align-items:center;gap:7px;font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:#8ee6bf}
+.pt-status i{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399;animation:luxBlink 1.8s infinite}
+.pitta .td-title{font-size:36px;margin:8px 0 6px}
+.pt-text{font-size:15.5px;line-height:1.65;color:#efe3c8;min-height:52px;max-width:760px}
+.pt-caret{display:inline-block;width:8px;height:16px;margin-left:2px;vertical-align:-2px;background:#e8c97a;animation:luxBlink .9s infinite}
+.pt-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 12px}
+.pt-btn{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:12px;font-family:inherit;cursor:pointer;color:#e6d6b5;background:rgba(255,255,255,.04);border:1px solid rgba(232,201,122,.2);transition:all .2s}
+.pt-btn:hover{border-color:#e8c97a;color:#fbf1d8}
+.pt-btn.live{background:rgba(232,52,135,.2);border-color:#e83487;color:#fff;animation:phRing 1.5s infinite}
+.pt-ask{display:flex;gap:8px;max-width:760px}
+.pt-ask input{flex:1;min-width:0;padding:13px 18px;border-radius:999px;background:rgba(8,6,9,.6);border:1px solid rgba(232,201,122,.2);color:#fbf1d8;font-family:inherit;font-size:14px;outline:none;transition:border-color .2s,box-shadow .2s}
+.pt-ask input:focus{border-color:rgba(232,201,122,.6);box-shadow:0 0 0 4px rgba(201,148,58,.12)}
+.pt-ask button{width:46px;border-radius:50%;border:none;cursor:pointer;background:linear-gradient(135deg,#e8c97a,#e83487);color:#1a1004;font-size:16px}
+.pt-answer{margin-top:12px;max-width:760px;padding:14px 16px;border-radius:16px;background:rgba(8,6,9,.55);border:1px solid rgba(232,201,122,.14);animation:luxIn .4s ease both}
+.pt-q{font-size:12px;color:#a8977a;font-style:italic;margin-bottom:6px}
+.pt-a{font-size:14px;line-height:1.6;color:#efe3c8}
+.pt-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pt-chips a{font-size:11.5px;padding:5px 11px;border-radius:999px;text-decoration:none;color:#1a1004;background:linear-gradient(120deg,#e8c97a,#c9943a)}
+.pt-dots i{display:inline-block;width:6px;height:6px;margin-right:4px;border-radius:50%;background:#e8c97a;animation:ptDot 1s infinite}
+.pt-dots i:nth-child(2){animation-delay:.15s}.pt-dots i:nth-child(3){animation-delay:.3s}
+@keyframes ptDot{50%{opacity:.2;transform:translateY(-3px)}}
+.td-ghost{border-color:rgba(167,139,250,.35)}
+@media (max-width:900px){
+ .pitta{flex-direction:column;align-items:stretch;padding:16px;gap:6px}
+ .pt-orb-wrap{width:130px;height:130px;margin:0 auto -6px}
+ .pitta .td-title{font-size:28px}
+ .pt-top .td-score{position:absolute;top:-118px;right:0;width:60px;height:60px}
+ .pt-top .td-score b{font-size:20px}
+ .pt-top{justify-content:center}
+ .pt-text{font-size:14.5px}
+ .pt-actions .pt-btn{flex:1;justify-content:center;padding:10px 8px}
+ .pt-actions .pt-btn:last-child{flex-basis:100%}
+}
 </style>
 </head>
 <body>
@@ -1071,17 +1116,36 @@ tbody tr{transition:background .2s}tbody tr:hover{background:rgba(232,201,122,.0
   <!-- Metrics -->
   <!-- ══ HOY: centro de mando diario ══ -->
   <div data-view="hoy" class="today" id="todayView">
-    <div class="td-hero">
-      <div>
-        <div class="td-eyebrow" id="tdDate">—</div>
-        <h2 class="td-title" id="tdTitle">Tu día</h2>
-        <p class="td-sub" id="tdSub">Cargando tus prioridades…</p>
+    <div class="pitta" id="pitta">
+      <div class="pt-orb-wrap" onclick="pittaSpeak()" title="PITTA">
+        <canvas id="ptOrb" width="320" height="320"></canvas>
+        <div class="pt-name">PITTA</div>
       </div>
-      <div class="td-score"><b id="tdDone">0</b><span id="tdDoneLbl">hechas hoy</span></div>
+      <div class="pt-body">
+        <div class="pt-top">
+          <span class="pt-status"><i></i><span id="ptStatus">En línea</span></span>
+          <span class="td-eyebrow" id="tdDate">—</span>
+          <div class="td-score" title="Tareas hechas hoy"><b id="tdDone">0</b><span id="tdDoneLbl">hechas hoy</span></div>
+        </div>
+        <h2 class="td-title" id="tdTitle">Hola, <em>Juan</em></h2>
+        <p class="pt-text" id="ptText"></p>
+        <p class="td-sub" id="tdSub" hidden></p>
+        <div class="pt-actions">
+          <button class="pt-btn" id="ptListen" onclick="pittaSpeak()">🔊 <span id="ptListenLbl">Escuchar</span></button>
+          <button class="pt-btn" id="ptMic" onclick="pittaListen()">🎙 <span id="ptMicLbl">Hablar</span></button>
+          <button class="pt-btn" onclick="pittaCalendar()">📅 <span id="ptCalLbl">Reuniones en mi teléfono</span></button>
+        </div>
+        <form class="pt-ask" onsubmit="pittaAsk(event)">
+          <input id="ptQ" autocomplete="off" placeholder="Pregúntale a PITTA… ej. ¿qué pasa con Mario?">
+          <button type="submit" aria-label="Enviar">➤</button>
+        </form>
+        <div class="pt-answer" id="ptAnswer" hidden></div>
+      </div>
     </div>
     <div class="td-chips" id="tdChips"></div>
     <div class="td-grid">
       <section class="td-block td-urgent"><header><h3 id="tdH1">⚡ Responder ahora</h3><span class="td-count" id="tdC1">0</span></header><p class="td-hint" id="tdP1">Leads nuevos sin contactar. Responder en la primera hora multiplica el cierre.</p><div id="tdNew"></div></section>
+      <section class="td-block td-ghost"><header><h3 id="tdH5">👻 En el olvido</h3><span class="td-count" id="tdC5">0</span></header><p class="td-hint" id="tdP5">Clientes activos sin movimiento. PITTA no deja que se te pierdan.</p><div id="tdGhost"></div></section>
       <section class="td-block"><header><h3 id="tdH2">📅 Seguimientos y reuniones</h3><span class="td-count" id="tdC2">0</span></header><p class="td-hint" id="tdP2">Lo que vence hoy o ya se pasó.</p><div id="tdFollow"></div></section>
       <section class="td-block"><header><h3 id="tdH3">🎯 Negocios por cerrar</h3><span class="td-count" id="tdC3">0</span></header><p class="td-hint" id="tdP3">Calificados y con propuesta, de mayor a menor valor.</p><div id="tdDeals"></div></section>
       <section class="td-block"><header><h3 id="tdH4">💳 Cobros pendientes</h3><span class="td-count" id="tdC4">0</span></header><p class="td-hint" id="tdP4">Clientes ganados con saldo por cobrar.</p><div id="tdPay"></div></section>
@@ -1997,6 +2061,133 @@ async function pauseLead(id, pause) {
 }
 
 
+
+// ══════════ PITTA ══════════
+let pittaBrief = null, ptSpeaking = false;
+function ptSetStatus(t) { const e = document.getElementById('ptStatus'); if (e) e.textContent = t; }
+function ptType(el, text) {
+  el.textContent = ''; let i = 0; const cur = document.createElement('span'); cur.className = 'pt-caret';
+  clearInterval(el._t); el._t = setInterval(() => { el.textContent = text.slice(0, ++i); el.appendChild(cur); if (i >= text.length) { clearInterval(el._t); setTimeout(() => cur.remove(), 1500); } }, 16);
+}
+async function loadPitta() {
+  const en = LANG === 'en';
+  const L = { ptListenLbl: en ? 'Listen' : 'Escuchar', ptMicLbl: en ? 'Talk' : 'Hablar', ptCalLbl: en ? 'Meetings on my phone' : 'Reuniones en mi teléfono',
+    tdH5: en ? '👻 Going silent' : '👻 En el olvido', tdP5: en ? 'Active clients with no movement. PITTA won’t let them slip away.' : 'Clientes activos sin movimiento. PITTA no deja que se te pierdan.' };
+  Object.entries(L).forEach(([id, v]) => { const e = document.getElementById(id); if (e) e.textContent = v; });
+  document.getElementById('ptQ').placeholder = en ? 'Ask PITTA… e.g. what’s going on with Mario?' : 'Pregúntale a PITTA… ej. ¿qué pasa con Mario?';
+  ptSetStatus(en ? 'Thinking…' : 'Pensando…');
+  try {
+    pittaBrief = await api({ action: 'pitta-brief', lang: LANG });
+    ptType(document.getElementById('ptText'), pittaBrief.text || '');
+    ptSetStatus(pittaBrief.ai ? (en ? 'Online · AI' : 'En línea · IA') : (en ? 'Online' : 'En línea'));
+    renderGhosts(pittaBrief.forgotten || []);
+  } catch (e) { ptSetStatus(en ? 'Offline' : 'Sin conexión'); document.getElementById('ptText').textContent = ''; }
+}
+function renderGhosts(list) {
+  const en = LANG === 'en', el = document.getElementById('tdGhost'); if (!el) return;
+  const c = document.getElementById('tdC5'); c.textContent = list.length; c.classList.toggle('zero', !list.length);
+  el.innerHTML = list.map(g => {
+    const msg = (g.country === 'ca') ? `Hi ${firstName(g.name)}! Just checking in on ${g.service || 'your project'} — still interested? Happy to help whenever you're ready.` : `¡Hola ${firstName(g.name)}! Paso a saludarte por ${g.service || 'tu proyecto'}. ¿Sigues interesado? Aquí estoy cuando quieras avanzar.`;
+    const wa = waLink(g, msg);
+    return tdRow(g, `${statusLabel(g.status)} · <span class="late">${en ? `${g.days} days silent` : `${g.days} días sin noticias`}</span>${g.deal_value ? ` · <span class="money">${money(g.deal_value)}</span>` : ''}`,
+      `${wa ? `<a class="td-btn wa" href="${wa}" target="_blank" rel="noopener" title="WhatsApp" onclick="ptTouched('${g.id}')">💬</a>` : ''}<button class="td-btn ok" onclick="ptTouched('${g.id}', true)" title="${en ? 'I already followed up' : 'Ya le di seguimiento'}">✓</button>`);
+  }).join('') || `<div class="td-empty">${en ? 'Nobody is being forgotten. 🙌' : 'Nadie está en el olvido. 🙌'}</div>`;
+}
+async function ptTouched(id, remove) {
+  try { await api({ action: 'note', id }, 'POST', { content: (LANG === 'en' ? 'Followed up (from PITTA)' : 'Seguimiento hecho (desde PITTA)'), author: 'PITTA' }); tdMarkDone(); } catch (e) {}
+  if (remove) { const r = document.getElementById('td-' + id); if (r) r.classList.add('leaving'); }
+}
+// Voz de PITTA (navegador, sin costo)
+function pittaVoice() {
+  const vs = speechSynthesis.getVoices(), want = LANG === 'en' ? 'en' : 'es';
+  return vs.find(v => v.lang.startsWith(want) && /Google|Samantha|Daniel|Mónica|Monica|Paulina|Jorge|Natural|Premium|Enhanced/i.test(v.name)) || vs.find(v => v.lang.startsWith(want));
+}
+function pittaSay(text) {
+  if (!('speechSynthesis' in window) || !text) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text.replace(/\$/g, '')); u.voice = pittaVoice() || null; u.lang = LANG === 'en' ? 'en-US' : 'es-ES'; u.rate = 1.02; u.pitch = .95;
+  u.onstart = () => { ptSpeaking = true; document.getElementById('pitta').classList.add('speaking'); };
+  u.onend = u.onerror = () => { ptSpeaking = false; document.getElementById('pitta').classList.remove('speaking'); };
+  speechSynthesis.speak(u);
+}
+function pittaSpeak() { if (ptSpeaking) { speechSynthesis.cancel(); return; } pittaSay(pittaBrief && pittaBrief.text); }
+function pittaListen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition, en = LANG === 'en';
+  if (!SR) { alert(en ? 'Voice input is not available in this browser. Type your question instead.' : 'Este navegador no permite dictar. Escribe tu pregunta.'); return; }
+  const r = new SR(); r.lang = en ? 'en-US' : 'es-ES'; r.interimResults = true;
+  const btn = document.getElementById('ptMic'), q = document.getElementById('ptQ');
+  btn.classList.add('live'); document.getElementById('pitta').classList.add('listening'); ptSetStatus(en ? 'Listening…' : 'Escuchando…');
+  r.onresult = e => { q.value = [...e.results].map(x => x[0].transcript).join(''); };
+  r.onend = () => { btn.classList.remove('live'); document.getElementById('pitta').classList.remove('listening'); if (q.value.trim()) pittaAsk(null, true); else ptSetStatus(en ? 'Online' : 'En línea'); };
+  r.start();
+}
+async function pittaAsk(e, speak) {
+  if (e) e.preventDefault();
+  const q = document.getElementById('ptQ'), out = document.getElementById('ptAnswer'), en = LANG === 'en';
+  const text = q.value.trim(); if (!text) return;
+  out.hidden = false; out.innerHTML = `<div class="pt-q">“${esc(text)}”</div><div class="pt-a"><span class="pt-dots"><i></i><i></i><i></i></span></div>`;
+  ptSetStatus(en ? 'Thinking…' : 'Pensando…'); document.getElementById('pitta').classList.add('thinking');
+  try {
+    const r = await api({ action: 'pitta-ask' }, 'POST', { q: text, lang: LANG });
+    const a = out.querySelector('.pt-a'); ptType(a, r.answer || '');
+    if (r.mentioned && r.mentioned.length) out.insertAdjacentHTML('beforeend', `<div class="pt-chips">${r.mentioned.map(m => `<a href="/crm/lead.html?id=${m.id}">${flag(m.country)} ${esc(m.name)} →</a>`).join('')}</div>`);
+    if (speak || ptSpeaking) pittaSay(r.answer);
+    q.value = '';
+  } catch (err) { out.querySelector('.pt-a').textContent = 'Error: ' + String(err.message || err).slice(0, 120); }
+  document.getElementById('pitta').classList.remove('thinking'); ptSetStatus(en ? 'Online' : 'En línea');
+}
+async function pittaCalendar() {
+  const en = LANG === 'en';
+  try {
+    const { url } = await api({ action: 'calendar-url' });
+    const webcal = url.replace(/^https:/, 'webcal:');
+    const isPhone = /iPhone|iPad|Android/i.test(navigator.userAgent);
+    if (isPhone) { location.href = webcal; return; }
+    try { await navigator.clipboard.writeText(url); } catch (e) {}
+    alert(en ? `Your private calendar link was copied:\n\n${url}\n\niPhone: open this CRM on the phone and tap the button again, or Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar and paste it.\nGoogle Calendar: Other calendars → + → From URL.`
+             : `Copié tu enlace privado de calendario:\n\n${url}\n\niPhone: abre este CRM en el teléfono y toca el botón otra vez, o Ajustes → Calendario → Cuentas → Agregar cuenta → Otra → Agregar calendario suscrito y pégalo.\nGoogle Calendar: Otros calendarios → + → Desde URL.\n\nNo lo compartas: quien lo tenga ve tus reuniones.`);
+  } catch (e) { alert('Error: ' + (e.message || e)); }
+}
+// Núcleo animado de PITTA (canvas)
+(function pittaOrb() {
+  const c = document.getElementById('ptOrb'); if (!c) return;
+  const x = c.getContext('2d'), W = c.width, H = c.height, cx = W / 2, cy = H / 2;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let t = 0;
+  function frame() {
+    const host = document.getElementById('pitta'); if (!host) return;
+    const sp = host.classList.contains('speaking'), li = host.classList.contains('listening'), th = host.classList.contains('thinking');
+    const energy = sp ? 1 : li ? .8 : th ? .6 : .25;
+    x.clearRect(0, 0, W, H);
+    // halo
+    const g = x.createRadialGradient(cx, cy, 10, cx, cy, 150);
+    g.addColorStop(0, `rgba(232,52,135,${.35 + energy * .25})`); g.addColorStop(.45, 'rgba(201,148,58,.12)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, W, H);
+    // anillos orbitales
+    for (let i = 0; i < 3; i++) {
+      x.save(); x.translate(cx, cy); x.rotate(t * (0.004 + i * .002) * (i % 2 ? -1 : 1) * (1 + energy));
+      x.beginPath(); x.ellipse(0, 0, 112 - i * 14, (112 - i * 14) * (.32 + i * .12), 0, 0, Math.PI * 2);
+      x.strokeStyle = i === 1 ? 'rgba(232,52,135,.55)' : 'rgba(232,201,122,.5)'; x.lineWidth = 1.2; x.setLineDash(i === 2 ? [2, 6] : []); x.stroke();
+      const a = t * .02 * (i + 1); x.fillStyle = '#fbf1d8'; x.beginPath(); x.arc(Math.cos(a) * (112 - i * 14), Math.sin(a) * (112 - i * 14) * (.32 + i * .12), 2.2, 0, 7); x.fill();
+      x.restore();
+    }
+    // núcleo con onda
+    const R = 54 + Math.sin(t * .05) * 2 + energy * 4;
+    x.beginPath();
+    for (let k = 0; k <= 72; k++) {
+      const ang = k / 72 * Math.PI * 2;
+      const wob = (sp || li) ? Math.sin(ang * 6 + t * .25) * 6 * energy + Math.sin(ang * 11 - t * .18) * 3 * energy : Math.sin(ang * 3 + t * .03) * 1.5;
+      const r = R + wob; k ? x.lineTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r) : x.moveTo(cx + Math.cos(ang) * r, cy + Math.sin(ang) * r);
+    }
+    const core = x.createRadialGradient(cx - 18, cy - 20, 4, cx, cy, R + 8);
+    core.addColorStop(0, '#fff4dc'); core.addColorStop(.35, '#e8c97a'); core.addColorStop(.75, '#e83487'); core.addColorStop(1, '#5a1236');
+    x.fillStyle = core; x.shadowColor = 'rgba(232,52,135,.8)'; x.shadowBlur = 30 + energy * 30; x.fill(); x.shadowBlur = 0;
+    t += reduce ? 0 : 1;
+    if (!reduce || t < 2) requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
 // ══ HOY: centro de mando diario ══
 let tdDoneCount = 0;
 try { const d = JSON.parse(localStorage.getItem('crm_today_done') || '{}'); if (d.day === new Date().toDateString()) tdDoneCount = d.n || 0; } catch (e) {}
@@ -2032,11 +2223,12 @@ async function tdContacted(id) {
 async function tdFollowDone(id) { const row = document.getElementById('td-' + id); if (row) row.classList.add('leaving'); await followupDone(id); tdMarkDone(); setTimeout(loadToday, 350); }
 async function tdFollowSnooze(id) { const row = document.getElementById('td-' + id); if (row) row.classList.add('leaving'); await followupSnooze(id); setTimeout(loadToday, 350); }
 async function loadToday() {
+  if (!loadToday._p) { loadToday._p = 1; loadPitta(); }
   const en = LANG === 'en';
   const now = new Date();
   document.getElementById('tdDate').textContent = now.toLocaleDateString(en ? 'en-CA' : 'es-EC', { weekday: 'long', day: 'numeric', month: 'long' });
   const h = now.getHours();
-  document.getElementById('tdTitle').innerHTML = (en ? (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches')) + ', <em>Juan</em>';
+  document.getElementById('tdTitle').innerHTML = en ? 'Your briefing, <em>Juan</em>' : 'Tu informe, <em>Juan</em>';
   document.getElementById('tdDone').textContent = tdDoneCount;
   document.getElementById('tdDoneLbl').textContent = en ? 'done today' : 'hechas hoy';
   const L = { tdH1: en ? '⚡ Reply now' : '⚡ Responder ahora', tdP1: en ? 'New leads not contacted yet. Replying within the first hour multiplies your close rate.' : 'Leads nuevos sin contactar. Responder en la primera hora multiplica el cierre.',

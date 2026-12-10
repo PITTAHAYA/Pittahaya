@@ -1421,6 +1421,111 @@ async function exportCSV(req, res) {
   return res.status(200).send('\uFEFF' + csv); // BOM for Excel UTF-8
 }
 
+
+// ══════════════════════════════════════════════════════════════
+// PITTA — asistente del negocio (resumen del día, olvidados, preguntas)
+// ══════════════════════════════════════════════════════════════
+const ACTIVE = ['new', 'contacted', 'qualified', 'proposal_sent'];
+const FORGET_DAYS = { new: 1, contacted: 4, qualified: 5, proposal_sent: 4 };
+const DAYMS = 86400000;
+
+async function pittaFacts() {
+  const now = Date.now();
+  const since60 = new Date(now - 60 * DAYMS).toISOString();
+  const [{ data: leads }, { data: notes }, { data: tasks }] = await Promise.all([
+    supabase.from('leads').select('*').order('created_at', { ascending: false }).limit(600),
+    supabase.from('lead_notes').select('lead_id,created_at,content').gte('created_at', since60).order('created_at', { ascending: false }).limit(2000),
+    supabase.from('lead_tasks').select('lead_id,title,due_date,completed').eq('completed', false).limit(1000)
+  ]);
+  const L = leads || [];
+  const lastNote = {}; (notes || []).forEach(n => { if (!lastNote[n.lead_id]) lastNote[n.lead_id] = n; });
+  const name = Object.fromEntries(L.map(l => [l.id, l.name]));
+  const lastTouch = (l) => Math.max(...[l.updated_at, l.created_at, l.last_followup_at, lastNote[l.id] && lastNote[l.id].created_at].filter(Boolean).map(d => new Date(d).getTime()));
+  const forgotten = L.filter(l => ACTIVE.includes(l.status)).map(l => ({ l, days: Math.floor((now - lastTouch(l)) / DAYMS) }))
+    .filter(x => x.days >= (FORGET_DAYS[x.l.status] || 4))
+    .sort((a, b) => (Number(b.l.deal_value) || 0) - (Number(a.l.deal_value) || 0) || b.days - a.days)
+    .slice(0, 12)
+    .map(({ l, days }) => ({ id: l.id, name: l.name, company: l.company, status: l.status, country: l.country, days, deal_value: Number(l.deal_value) || 0, phone: l.phone, email: l.email, service: l.service, last_note: lastNote[l.id] ? String(lastNote[l.id].content).slice(0, 160) : null }));
+  const today = new Date().toISOString().slice(0, 10), tomorrow = new Date(now + DAYMS).toISOString().slice(0, 10);
+  const meetings = (tasks || []).filter(t => /^📅/.test(t.title || '') && t.due_date && t.due_date >= today && t.due_date <= tomorrow)
+    .map(t => ({ lead_id: t.lead_id, name: name[t.lead_id] || '', title: t.title, date: t.due_date }));
+  const new24 = L.filter(l => now - new Date(l.created_at) < DAYMS);
+  const uncontacted = L.filter(l => l.status === 'new');
+  const owed = L.filter(l => l.status === 'won' && (Number(l.deal_value) || 0) > (Number(l.amount_paid) || 0))
+    .map(l => ({ id: l.id, name: l.name, pending: (Number(l.deal_value) || 0) - (Number(l.amount_paid) || 0), currency: l.currency || (l.country === 'ca' ? 'CAD' : 'USD'), due: l.payment_due }));
+  const pipeline = L.filter(l => ['qualified', 'proposal_sent'].includes(l.status)).reduce((a, l) => a + (Number(l.deal_value) || 0), 0);
+  return { leads: L, forgotten, meetings, new24: new24.map(l => ({ id: l.id, name: l.name, service: l.service, country: l.country })), uncontacted: uncontacted.length, owed, pipeline, total: L.length };
+}
+
+async function pittaLLM(system, user, maxTokens = 700) {
+  const key = process.env.LLM_API_KEY;
+  if (!key) return null;
+  try {
+    const r = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
+      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
+    });
+    if (!r.ok) { console.error('pitta_llm', r.status); return null; }
+    const j = await r.json();
+    return (j.content || []).map(c => c.text || '').join('').trim() || null;
+  } catch (e) { console.error('pitta_llm', e.message); return null; }
+}
+
+const PITTA_SYS = (lang) => `You are PITTA, the private AI chief of staff of Juan, founder of Pittahaya (a premium web design & AI studio in Ecuador and Canada). Speak like a calm, sharp, warm butler-strategist (think J.A.R.V.I.S.): concise, confident, specific names and numbers, never generic. Reply ONLY in ${lang === 'en' ? 'English' : 'Spanish'}. No markdown, no lists with symbols, no emojis. Never invent facts beyond the data given.`;
+
+async function getPittaBrief(req, res) {
+  const lang = req.query.lang === 'en' ? 'en' : 'es';
+  const f = await pittaFacts();
+  const facts = {
+    hour_local: new Date().toLocaleString('en-US', { timeZone: 'America/Guayaquil', hour: 'numeric', hour12: false }),
+    new_last_24h: f.new24, waiting_first_reply: f.uncontacted,
+    forgotten: f.forgotten.slice(0, 5).map(x => ({ name: x.name, status: x.status, days_silent: x.days, value: x.deal_value })),
+    meetings_today_tomorrow: f.meetings.map(m => ({ name: m.name, when: m.title.replace(/^📅\s*Reunión:\s*/, '') })),
+    payments_owed: f.owed.slice(0, 5).map(o => ({ name: o.name, pending: o.pending, currency: o.currency })),
+    open_pipeline_value: f.pipeline, total_clients: f.total
+  };
+  let text = await pittaLLM(PITTA_SYS(lang),
+    `Write Juan's spoken morning briefing (max 90 words, 3-5 short sentences) from this CRM data. Start with a greeting for the time of day using his name. Prioritize: who is waiting for a first reply, meetings, clients going silent (say their names and how many days), money owed. End with the single most valuable next action. Data: ${JSON.stringify(facts)}`, 400);
+  if (!text) {
+    const en = lang === 'en', h = Number(facts.hour_local);
+    const g = en ? (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
+    const parts = [`${g}, Juan.`];
+    if (f.new24.length) parts.push(en ? `You have ${f.new24.length} new lead${f.new24.length > 1 ? 's' : ''} today.` : `Hoy tienes ${f.new24.length} lead${f.new24.length > 1 ? 's' : ''} nuevo${f.new24.length > 1 ? 's' : ''}.`);
+    if (f.uncontacted) parts.push(en ? `${f.uncontacted} still waiting for your first reply.` : `${f.uncontacted} siguen esperando tu primera respuesta.`);
+    if (f.meetings.length) parts.push(en ? `${f.meetings.length} meeting${f.meetings.length > 1 ? 's' : ''} today or tomorrow.` : `Tienes ${f.meetings.length} reunión${f.meetings.length > 1 ? 'es' : ''} hoy o mañana.`);
+    if (f.forgotten[0]) parts.push(en ? `We haven't heard from ${f.forgotten[0].name} in ${f.forgotten[0].days} days.` : `No sabemos nada de ${f.forgotten[0].name} hace ${f.forgotten[0].days} días.`);
+    if (f.owed.length) parts.push(en ? `${f.owed.length} client${f.owed.length > 1 ? 's' : ''} still owe you money.` : `${f.owed.length} cliente${f.owed.length > 1 ? 's' : ''} todavía te debe${f.owed.length > 1 ? 'n' : ''} dinero.`);
+    if (parts.length === 1) parts.push(en ? 'Everything is under control.' : 'Todo está bajo control.');
+    text = parts.join(' ');
+  }
+  return res.status(200).json({ text, ai: !!process.env.LLM_API_KEY, forgotten: f.forgotten, meetings: f.meetings, new24: f.new24, owed: f.owed, uncontacted: f.uncontacted, pipeline: f.pipeline });
+}
+
+async function postPittaAsk(req, res) {
+  const lang = (req.body && req.body.lang) === 'en' ? 'en' : 'es';
+  const q = sanitize(req.body && req.body.q, 500);
+  if (!q) return res.status(400).json({ error: 'Pregunta vacía' });
+  if (!process.env.LLM_API_KEY) return res.status(200).json({ answer: lang === 'en' ? 'To answer free questions I need the LLM_API_KEY configured in Vercel.' : 'Para responder preguntas libres necesito la clave LLM_API_KEY configurada en Vercel.', ai: false });
+  const f = await pittaFacts();
+  const compact = f.leads.slice(0, 220).map(l => ({ id: l.id, n: l.name, co: l.company, em: l.email, ph: l.phone, st: l.status, pr: l.priority, sv: l.service, c: l.country, v: Number(l.deal_value) || 0, paid: Number(l.amount_paid) || 0, created: String(l.created_at).slice(0, 10), upd: String(l.updated_at || '').slice(0, 10), next: l.next_followup, msg: String(l.message || '').slice(0, 140) }));
+  const answer = await pittaLLM(PITTA_SYS(lang),
+    `Today is ${new Date().toISOString().slice(0, 10)}. Juan asks: "${q}". Answer in at most 120 words using ONLY this CRM data. If you mention a client, include their name. If the answer is a list, write it as short sentences. Forgotten clients: ${JSON.stringify(f.forgotten.slice(0, 8))}. Meetings soon: ${JSON.stringify(f.meetings)}. Owed: ${JSON.stringify(f.owed)}. All clients (n=name, st=status, v=deal value): ${JSON.stringify(compact)}`, 600);
+  // Clientes mencionados → atajos clicables en la interfaz
+  const mentioned = answer ? f.leads.filter(l => l.name && l.name.length > 2 && answer.toLowerCase().includes(String(l.name).toLowerCase())).slice(0, 4).map(l => ({ id: l.id, name: l.name, country: l.country })) : [];
+  return res.status(200).json({ answer: answer || (lang === 'en' ? 'I could not think right now. Try again in a moment.' : 'No pude pensar en este momento. Intenta de nuevo.'), mentioned, ai: true });
+}
+
+// Enlace privado del calendario (.ics) para suscribirlo en el teléfono.
+function calendarToken() {
+  const seed = process.env.CALENDAR_TOKEN || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  return require('crypto').createHash('sha256').update('pittahaya-calendar:' + seed).digest('hex').slice(0, 40);
+}
+async function getCalendarUrl(req, res) {
+  const host = req.headers['x-forwarded-host'] || req.headers.host || 'www.pittahaya.com';
+  return res.status(200).json({ url: `https://${host}/api/calendar?token=${calendarToken()}` });
+}
+
 // ── Main router ───────────────────────────────────────────────
 
 
@@ -1500,6 +1605,9 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && action === 'fiscal-period') return await getFiscalPeriod(req, res);
     if (req.method === 'GET' && action === 'reminders') return await getReminders(req, res);
     if (req.method === 'GET' && action === 'agenda') return await getAgenda(req, res);
+    if (req.method === 'GET'  && action === 'pitta-brief') return await getPittaBrief(req, res);
+    if (req.method === 'POST' && action === 'pitta-ask') return await postPittaAsk(req, res);
+    if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);
     if (req.method === 'GET' && action === 'ai-followup' && id) return await getAiFollowup(req, res, id);
     if (req.method === 'GET'   && action === 'autopilot') return await getAutopilot(req, res);
     if (req.method === 'GET'   && action === 'autopilot-stats') return await getAutopilotStats(req, res);
