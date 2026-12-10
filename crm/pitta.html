@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow, noarchive">
+<meta name="theme-color" content="#050407">
+<title>PITTA · Pittahaya</title>
+<script src="https://unpkg.com/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
+<script src="/crm/demo-data.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Montserrat:wght@300;400;500;600&family=Share+Tech+Mono&display=swap');
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--gold:#e8c97a;--gold2:#c9943a;--pink:#e83487;--ink:#fbf1d8;--dim:#8b7d65;--line:rgba(232,201,122,.16);--mono:'Share Tech Mono',ui-monospace,Menlo,monospace}
+html,body{height:100%;background:#050407;color:var(--ink);font-family:'Montserrat',sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+#space{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,.75) 100%)}
+.scan{position:fixed;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+
+/* Barra superior */
+.top{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:16px;padding:18px 26px calc(10px);font-family:var(--mono);font-size:11px;letter-spacing:.18em;color:var(--dim);pointer-events:none}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:center;gap:10px;color:var(--gold);text-transform:uppercase}
+.brand b{font-family:'Cormorant Garamond',serif;font-size:22px;letter-spacing:.32em;color:var(--ink);font-weight:500}
+.dot{width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 10px #34d399;animation:blink 1.8s infinite}
+.top .sp{flex:1}
+.clock{color:var(--ink)}
+.tbtn{background:rgba(255,255,255,.03);border:1px solid var(--line);color:var(--gold);font-family:var(--mono);font-size:10.5px;letter-spacing:.16em;padding:7px 12px;border-radius:999px;cursor:pointer;text-decoration:none;text-transform:uppercase}
+.tbtn:hover{border-color:var(--gold);color:var(--ink)}
+.demo-tag{color:#1a1004;background:linear-gradient(90deg,var(--gold),var(--pink));padding:4px 10px;border-radius:999px;font-size:9.5px;letter-spacing:.14em}
+
+/* Paneles HUD */
+.hud{position:fixed;top:78px;bottom:170px;width:300px;z-index:4;display:flex;flex-direction:column;gap:10px;overflow:auto;scrollbar-width:none;padding:2px}
+.hud::-webkit-scrollbar{display:none}
+.hud.left{left:22px}.hud.right{right:22px}
+.hud h4{font-family:var(--mono);font-weight:400;font-size:10.5px;letter-spacing:.32em;color:var(--gold);display:flex;align-items:center;gap:8px;margin:2px 4px 2px}
+.hud h4::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line),transparent)}
+.hud h4 i{font-style:normal;color:var(--ink);background:rgba(232,52,135,.25);border:1px solid rgba(232,52,135,.5);border-radius:999px;padding:0 7px;font-size:10px;letter-spacing:.05em}
+.card{position:relative;padding:11px 13px 11px 15px;border-radius:12px;background:linear-gradient(120deg,rgba(26,20,28,.72),rgba(10,8,12,.55));border:1px solid var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);cursor:pointer;transition:transform .2s,border-color .2s;animation:cardIn .5s cubic-bezier(.2,.8,.2,1) both}
+.card::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:2px;border-radius:2px;background:var(--c,var(--gold))}
+.card:hover{transform:translateX(3px);border-color:rgba(232,201,122,.4)}
+.card b{display:block;font-size:13px;font-weight:600;color:var(--ink)}
+.card small{display:block;font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--dim);margin-top:3px}
+.card .hot{color:#fda4af}
+.card.empty{cursor:default;color:var(--dim);font-family:var(--mono);font-size:11px;letter-spacing:.08em}
+@keyframes cardIn{from{opacity:0;transform:translateX(var(--from,-14px))}to{opacity:1;transform:none}}
+.hud.right .card{--from:14px}
+
+/* Subtítulos + barra de órdenes */
+.bottom{position:fixed;left:50%;transform:translateX(-50%);bottom:26px;width:min(780px,92vw);z-index:6;display:flex;flex-direction:column;gap:12px;align-items:center}
+.say{min-height:56px;max-height:30vh;overflow:auto;text-align:center;font-family:'Cormorant Garamond',serif;font-size:24px;line-height:1.35;color:var(--ink);text-shadow:0 2px 20px rgba(0,0,0,.9);padding:0 8px;scrollbar-width:none}
+.say::-webkit-scrollbar{display:none}
+.say .you{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--dim);margin-bottom:6px;text-transform:uppercase}
+.caret{display:inline-block;width:2px;height:.9em;margin-left:3px;vertical-align:-1px;background:var(--gold);animation:blink .8s infinite}
+.cmd{width:100%;display:flex;gap:8px;align-items:center;padding:6px;border-radius:999px;background:rgba(10,8,12,.75);border:1px solid rgba(232,201,122,.25);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 20px 60px -20px rgba(232,52,135,.5)}
+.cmd input{flex:1;min-width:0;background:none;border:none;outline:none;color:var(--ink);font-family:'Montserrat',sans-serif;font-size:15px;padding:10px 14px}
+.cmd input::placeholder{color:#6f6352}
+.mic,.send{flex-shrink:0;width:46px;height:46px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px}
+.mic{background:rgba(255,255,255,.05);color:var(--gold);border:1px solid var(--line)}
+.mic.live{background:var(--pink);color:#fff;border-color:var(--pink);animation:ring 1.4s infinite}
+.send{background:linear-gradient(135deg,var(--gold),var(--pink));color:#1a1004}
+@keyframes ring{0%{box-shadow:0 0 0 0 rgba(232,52,135,.6)}100%{box-shadow:0 0 0 18px rgba(232,52,135,0)}}
+.chips{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.chips button{font-family:var(--mono);font-size:10.5px;letter-spacing:.08em;color:var(--gold);background:rgba(10,8,12,.55);border:1px solid var(--line);border-radius:999px;padding:7px 12px;cursor:pointer}
+.chips button:hover{border-color:var(--gold);color:var(--ink)}
+
+/* Tarjeta holográfica de cliente */
+.holo{position:fixed;z-index:8;width:290px;padding:16px 16px 14px;border-radius:16px;background:linear-gradient(150deg,rgba(40,30,38,.92),rgba(12,9,14,.94));border:1px solid rgba(232,201,122,.35);box-shadow:0 30px 80px -20px rgba(232,52,135,.6),inset 0 0 40px rgba(232,201,122,.05);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:holoIn .25s ease both}
+.holo[hidden]{display:none}
+@keyframes holoIn{from{opacity:0;transform:scale(.92)}to{opacity:1;transform:none}}
+.holo .h-top{display:flex;align-items:center;gap:12px}
+.holo .av{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Cormorant Garamond',serif;font-size:22px;background:conic-gradient(from 200deg,var(--gold),var(--pink),var(--gold));color:#1a1004;flex-shrink:0}
+.holo h3{font-family:'Cormorant Garamond',serif;font-weight:500;font-size:22px;line-height:1.05}
+.holo .meta{font-family:var(--mono);font-size:10.5px;letter-spacing:.06em;color:var(--dim);margin-top:3px}
+.holo .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:12px 0}
+.holo .stats div{padding:7px 8px;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.holo .stats b{display:block;font-family:'Cormorant Garamond',serif;font-size:17px;font-weight:500}
+.holo .stats span{font-family:var(--mono);font-size:8.5px;letter-spacing:.12em;color:var(--dim);text-transform:uppercase}
+.holo .acts{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.holo .acts a,.holo .acts button{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;font-size:15px;text-decoration:none;color:var(--gold);background:rgba(255,255,255,.03);border:1px solid var(--line);cursor:pointer;font-family:inherit}
+.holo .acts span{font-family:var(--mono);font-size:8.5px;letter-spacing:.1em;color:var(--dim)}
+.holo .acts a:hover,.holo .acts button:hover{border-color:var(--gold)}
+.holo .x{position:absolute;top:8px;right:10px;background:none;border:none;color:var(--dim);font-size:16px;cursor:pointer}
+
+/* Arranque */
+.boot{position:fixed;inset:0;z-index:20;background:#050407;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;cursor:pointer;transition:opacity .9s,visibility .9s}
+.boot.off{opacity:0;visibility:hidden}
+.boot .logo{font-family:'Cormorant Garamond',serif;font-size:clamp(54px,11vw,110px);letter-spacing:.42em;text-indent:.42em;font-weight:400;background:linear-gradient(100deg,#fbf1d8,var(--gold) 45%,var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent;animation:breathe 4s ease-in-out infinite}
+.boot .sub{font-family:var(--mono);font-size:11px;letter-spacing:.42em;color:var(--dim);text-transform:uppercase;margin-top:-16px}
+.boot pre{font-family:var(--mono);font-size:11.5px;line-height:1.9;color:var(--gold);min-height:120px;width:min(420px,86vw);white-space:pre-wrap}
+.boot pre .ok{color:#34d399}
+.boot .wake{font-family:var(--mono);font-size:12px;letter-spacing:.32em;color:var(--ink);padding:14px 26px;border-radius:999px;border:1px solid rgba(232,201,122,.4);background:rgba(232,201,122,.06);opacity:0;transition:opacity .6s;text-transform:uppercase}
+.boot .wake.on{opacity:1;animation:ring 2s infinite}
+@keyframes breathe{50%{opacity:.75;filter:drop-shadow(0 0 30px rgba(232,52,135,.5))}}
+@keyframes blink{50%{opacity:.25}}
+
+/* Teléfono */
+.mobile-tabs{display:none}
+@media (max-width:900px){
+  .top{padding:calc(12px + env(safe-area-inset-top)) 14px 8px;gap:10px;font-size:10px}
+  .brand b{font-size:17px;letter-spacing:.24em}.brand .lbl,.clock{display:none}
+  .hud{position:fixed;left:10px!important;right:10px!important;width:auto;top:auto;bottom:calc(150px + env(safe-area-inset-bottom));max-height:46vh;padding:12px;border-radius:18px;background:rgba(8,6,10,.9);border:1px solid var(--line);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);transform:translateY(20px);opacity:0;pointer-events:none;transition:all .3s}
+  .hud.open{transform:none;opacity:1;pointer-events:auto}
+  .mobile-tabs{display:flex;gap:8px;justify-content:center}
+  .mobile-tabs button{font-family:var(--mono);font-size:10px;letter-spacing:.14em;color:var(--gold);background:rgba(10,8,12,.7);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;text-transform:uppercase}
+  .mobile-tabs button i{font-style:normal;color:#fda4af;margin-left:4px}
+  .bottom{bottom:calc(12px + env(safe-area-inset-bottom));gap:9px}
+  .say{font-size:19px;min-height:44px;max-height:24vh}
+  .chips{display:none}
+  .cmd input{font-size:16px}
+  .holo{left:10px!important;right:10px!important;top:auto!important;bottom:calc(150px + env(safe-area-inset-bottom))!important;width:auto}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+<div class="vignette"></div><div class="scan"></div>
+
+<header class="top">
+  <div class="brand"><span class="dot"></span><b>PITTA</b><span class="lbl">· Pittahaya</span></div>
+  <span id="demoTag" class="demo-tag" hidden>DEMO</span>
+  <span class="sp"></span>
+  <span class="clock" id="clock">--:--</span>
+  <button class="tbtn" id="langBtn" onclick="toggleLang()">EN</button>
+  <a class="tbtn" href="/crm/index.html">CRM ↗</a>
+</header>
+
+<aside class="hud left" id="hudLeft"><h4><span id="hAlerts">ALERTAS</span> <i id="nAlerts">0</i></h4><div id="alerts"></div></aside>
+<aside class="hud right" id="hudRight"><h4><span id="hToday">HOY</span> <i id="nToday">0</i></h4><div id="today"></div></aside>
+
+<div class="holo" id="holo" hidden></div>
+
+<div class="bottom">
+  <div class="say" id="say"></div>
+  <div class="mobile-tabs"><button onclick="sheet('hudLeft')"><span id="mtA">Alertas</span><i id="mtAn"></i></button><button onclick="sheet('hudRight')"><span id="mtT">Hoy</span><i id="mtTn"></i></button></div>
+  <div class="chips" id="chips"></div>
+  <form class="cmd" onsubmit="send(event)">
+    <button type="button" class="mic" id="mic" onclick="listen()" aria-label="Hablar">🎙</button>
+    <input id="q" autocomplete="off" placeholder="Habla o escribe una orden…">
+    <button class="send" type="submit" aria-label="Enviar">➤</button>
+  </form>
+</div>
+
+<div class="boot" id="boot" onclick="wake()">
+  <div class="logo">PITTA</div>
+  <div class="sub">Pittahaya Intelligence</div>
+  <pre id="bootLog"></pre>
+  <div class="wake" id="wakeBtn">Toca para despertar</div>
+</div>
+
+<script>
+// ═══════════════ Núcleo ═══════════════
+const API = '/api/crm';
+let sb, token = null, LANG = (() => { try { return localStorage.getItem('crm_lang') || 'es'; } catch (e) { return 'es'; } })();
+let leads = [], brief = null, rem = null, ready = false, speaking = false, listening = false, thinking = false;
+const isDemo = () => !!(window.CRM_DEMO && CRM_DEMO.isOn());
+const en = () => LANG === 'en';
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const flag = c => c === 'ca' ? '🇨🇦' : '🇪🇨';
+const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
+const first = n => String(n || '').trim().split(/\s+/)[0] || '';
+const STAGE = { new: ['Nuevo', 'New', '#60a5fa'], contacted: ['Contactado', 'Contacted', '#a78bfa'], qualified: ['Calificado', 'Qualified', '#fbbf24'], proposal_sent: ['Propuesta', 'Proposal', '#fb923c'], won: ['Ganado', 'Won', '#34d399'], lost: ['Perdido', 'Lost', '#f87171'] };
+const stageName = s => (STAGE[s] || ['—', '—'])[en() ? 1 : 0];
+
+async function api(params, method = 'GET', body = null) {
+  if (isDemo()) return CRM_DEMO.respond(params, method, body);
+  const r = await fetch(API + '?' + new URLSearchParams(params), { method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 401) { location.href = '/crm/login.html'; throw new Error('auth'); }
+  if (!r.ok) throw new Error(await r.text());
+  return r.json();
+}
+
+// ═══════════════ Voz ═══════════════
+function voice() {
+  const vs = speechSynthesis.getVoices(), want = en() ? 'en' : 'es';
+  const pref = en() ? /Daniel|Google UK English Male|Arthur|Oliver|Alex|Premium|Enhanced|Natural/i : /Jorge|Diego|Juan|Google español|Mónica|Monica|Paulina|Premium|Enhanced|Natural/i;
+  return vs.find(v => v.lang.toLowerCase().startsWith(want) && pref.test(v.name)) || vs.find(v => v.lang.toLowerCase().startsWith(want));
+}
+function say(text, { speak = true, you = '' } = {}) {
+  const el = document.getElementById('say');
+  el.innerHTML = (you ? `<span class="you">${en() ? 'You' : 'Tú'}: ${esc(you)}</span>` : '') + '<span class="t"></span><span class="caret"></span>';
+  const t = el.querySelector('.t'); let i = 0; clearInterval(say._i);
+  say._i = setInterval(() => { t.textContent = text.slice(0, ++i); if (i >= text.length) { clearInterval(say._i); setTimeout(() => el.querySelector('.caret') && el.querySelector('.caret').remove(), 1200); } }, 22);
+  if (speak && 'speechSynthesis' in window && text) {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text.replace(/\$/g, '')); u.voice = voice() || null; u.lang = en() ? 'en-GB' : 'es-ES'; u.rate = 1; u.pitch = .9;
+    u.onstart = () => speaking = true; u.onend = u.onerror = () => speaking = false;
+    u.onboundary = () => { pulse = 1; };
+    speechSynthesis.speak(u);
+  }
+}
+function listen() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { say(en() ? 'Voice input is not available in this browser. Type your order.' : 'Este navegador no permite dictar. Escribe tu orden.', { speak: false }); return; }
+  if (listening) return;
+  speechSynthesis.cancel();
+  const r = new SR(); r.lang = en() ? 'en-US' : 'es-ES'; r.interimResults = true;
+  const q = document.getElementById('q'), mic = document.getElementById('mic');
+  listening = true; mic.classList.add('live'); q.value = ''; q.placeholder = en() ? 'Listening…' : 'Te escucho…';
+  r.onresult = e => { q.value = [...e.results].map(x => x[0].transcript).join(''); };
+  r.onend = () => { listening = false; mic.classList.remove('live'); q.placeholder = ph(); if (q.value.trim()) send(null); };
+  r.start();
+}
+const ph = () => en() ? 'Speak or type an order… e.g. “message Charlotte”' : 'Habla o escribe una orden… ej. “escríbele a Charlotte”';
+
+// ═══════════════ Órdenes ═══════════════
+async function send(e) {
+  if (e) e.preventDefault();
+  const q = document.getElementById('q'), text = q.value.trim(); if (!text) return;
+  q.value = ''; thinking = true;
+  document.getElementById('say').innerHTML = `<span class="you">${en() ? 'You' : 'Tú'}: ${esc(text)}</span><span class="caret"></span>`;
+  try {
+    const r = await api({ action: 'pitta-command' }, 'POST', { q: text, lang: LANG });
+    thinking = false;
+    await act(r, text);
+  } catch (err) { thinking = false; say(en() ? 'I lost the connection for a second. Try again.' : 'Perdí la conexión un segundo. Inténtalo otra vez.', { you: text }); }
+}
+function draftFor(l) {
+  const ca = l.country === 'ca';
+  return ca ? `Hi ${first(l.name)}! This is Juan from Pittahaya. Just following up — do you have 10 minutes this week for a quick call?`
+            : `¡Hola ${first(l.name)}! Soy Juan de Pittahaya. Te escribo para darle seguimiento, ¿tienes 10 minutos esta semana para una llamada rápida?`;
+}
+async function act(r, text) {
+  const a = r.action || { type: 'none' }, l = r.lead || leads.find(x => x.id === a.lead_id);
+  if (a.type === 'briefing') { say(brief ? brief.text : '…', { you: text }); return; }
+  say(r.say || '', { you: text });
+  if (!l || a.type === 'none') { if (l) focusLead(l.id); return; }
+  focusLead(l.id);
+  const phone = String(l.phone || '').replace(/\D/g, '');
+  const draft = a.draft || draftFor(l);
+  setTimeout(async () => {
+    if (a.type === 'open') location.href = '/crm/lead.html?id=' + l.id;
+    else if (a.type === 'whatsapp') { if (phone.length >= 8) window.open(`https://wa.me/${phone}?text=${encodeURIComponent(draft)}`, '_blank', 'noopener'); else say(en() ? `${first(l.name)} has no phone saved.` : `${first(l.name)} no tiene teléfono guardado.`); }
+    else if (a.type === 'email') { if (l.email) location.href = `mailto:${l.email}?subject=${encodeURIComponent('Pittahaya')}&body=${encodeURIComponent(draft)}`; }
+    else if (a.type === 'call') { if (phone) location.href = 'tel:+' + phone; }
+    else if (a.type === 'mark_contacted' || a.type === 'move_stage') {
+      const stage = a.type === 'mark_contacted' ? 'contacted' : a.stage;
+      if (!stage) return;
+      if (!confirm((en() ? `Move ${l.name} to "${stageName(stage)}"?` : `¿Mover a ${l.name} a "${stageName(stage)}"?`))) { say(en() ? 'Cancelled.' : 'Cancelado.', { speak: false }); return; }
+      try { await api({ action: 'lead', id: l.id }, 'PATCH', { status: stage }); const x = leads.find(y => y.id === l.id); if (x) x.status = stage; if (stage === 'won') burst(); layoutStars(); renderPanels(); }
+      catch (e) { say('Error: ' + (e.message || e)); }
+    }
+  }, 900);
+}
+function chips() {
+  const C = en() ? ['What do I have today?', 'Who owes me money?', 'Who am I forgetting?', 'Best deal to close this week?']
+                 : ['¿Qué tengo hoy?', '¿Quién me debe dinero?', '¿A quién estoy olvidando?', '¿Qué negocio cierro esta semana?'];
+  document.getElementById('chips').innerHTML = C.map(c => `<button type="button" onclick="document.getElementById('q').value=this.textContent;send(null)">${c}</button>`).join('');
+}
+
+// ═══════════════ Paneles ═══════════════
+function renderPanels() {
+  const ghosts = (brief && brief.forgotten) || [];
+  const waiting = leads.filter(l => l.status === 'new');
+  const owed = (brief && brief.owed) || [];
+  const A = [
+    ...waiting.slice(0, 6).map(l => ({ id: l.id, c: '#e83487', t: `${flag(l.country)} ${l.name}`, s: `${en() ? 'WAITING REPLY' : 'ESPERA RESPUESTA'} · ${ago(l.created_at)}`, hot: true })),
+    ...ghosts.slice(0, 6).map(g => ({ id: g.id, c: '#a78bfa', t: `${flag(g.country)} ${g.name}`, s: `${en() ? 'SILENT' : 'SILENCIO'} ${g.days}${en() ? 'D' : ' DÍAS'} · ${stageName(g.status).toUpperCase()}${g.deal_value ? ' · ' + money(g.deal_value) : ''}`, hot: true })),
+    ...owed.slice(0, 4).map(o => ({ id: o.id, c: '#fbbf24', t: `💳 ${o.name}`, s: `${en() ? 'OWES' : 'DEBE'} ${money(o.pending)} ${o.currency}` }))
+  ];
+  const fu = (rem && rem.followups) || [], meet = (brief && brief.meetings) || [];
+  const T = [
+    ...meet.map(m => ({ id: m.lead_id, c: '#34d399', t: `📅 ${m.name}`, s: String(m.title).replace(/^📅\s*(Reunión|Meeting)?:?\s*/i, '').slice(0, 60) })),
+    ...fu.map(f => ({ id: f.id, c: '#e8c97a', t: `${flag(f.country)} ${f.name}`, s: `${en() ? 'FOLLOW-UP' : 'SEGUIMIENTO'} · ${f.overdueDays > 0 ? (en() ? f.overdueDays + 'D LATE' : f.overdueDays + ' D TARDE') : (en() ? 'TODAY' : 'HOY')}` })),
+    ...leads.filter(l => ['qualified', 'proposal_sent'].includes(l.status)).sort((a, b) => (b.deal_value || 0) - (a.deal_value || 0)).slice(0, 4)
+      .map(l => ({ id: l.id, c: '#fb923c', t: `🎯 ${l.name}`, s: `${stageName(l.status).toUpperCase()} · ${money(l.deal_value)}` }))
+  ];
+  const card = (x, i) => `<div class="card" style="--c:${x.c};animation-delay:${i * 60}ms" onclick="focusLead('${x.id}', true)"><b>${esc(x.t)}</b><small class="${x.hot ? 'hot' : ''}">${esc(x.s)}</small></div>`;
+  document.getElementById('alerts').innerHTML = A.map(card).join('') || `<div class="card empty">${en() ? 'ALL CLEAR' : 'TODO EN ORDEN'}</div>`;
+  document.getElementById('today').innerHTML = T.map(card).join('') || `<div class="card empty">${en() ? 'NOTHING SCHEDULED' : 'NADA AGENDADO'}</div>`;
+  document.getElementById('nAlerts').textContent = A.length; document.getElementById('nToday').textContent = T.length;
+  document.getElementById('mtAn').textContent = A.length || ''; document.getElementById('mtTn').textContent = T.length || '';
+}
+function ago(iso) { const m = Math.max(0, (Date.now() - new Date(iso)) / 60000); return m < 60 ? Math.round(m) + ' MIN' : m < 2880 ? Math.round(m / 60) + ' H' : Math.round(m / 1440) + (en() ? ' D' : ' D'); }
+function sheet(id) { const el = document.getElementById(id), open = el.classList.contains('open'); document.querySelectorAll('.hud').forEach(h => h.classList.remove('open')); if (!open) el.classList.add('open'); hideHolo(); }
+
+// ═══════════════ Tarjeta holográfica ═══════════════
+function showHolo(l, x, y) {
+  const h = document.getElementById('holo'), ghost = ((brief && brief.forgotten) || []).find(g => g.id === l.id);
+  const phone = String(l.phone || '').replace(/\D/g, '');
+  const days = Math.round((Date.now() - new Date(l.updated_at || l.created_at)) / 864e5);
+  h.innerHTML = `<button class="x" onclick="hideHolo()">✕</button>
+    <div class="h-top"><div class="av">${esc(first(l.name)[0] || '?')}</div><div><h3>${esc(l.name)}</h3><div class="meta">${flag(l.country)} ${esc(l.company && l.company !== '—' ? l.company : (l.service || ''))}</div></div></div>
+    <div class="stats"><div><b style="color:${(STAGE[l.status] || [])[2]}">${stageName(l.status)}</b><span>${en() ? 'Stage' : 'Etapa'}</span></div><div><b>${money(l.deal_value)}</b><span>${en() ? 'Value' : 'Valor'}</span></div><div><b style="color:${ghost ? '#fda4af' : 'inherit'}">${ghost ? ghost.days : days}d</b><span>${en() ? 'Silent' : 'Sin mov.'}</span></div></div>
+    <div class="acts">
+      ${phone ? `<a href="https://wa.me/${phone}?text=${encodeURIComponent(draftFor(l))}" target="_blank" rel="noopener">💬<span>WHATSAPP</span></a>` : `<button disabled style="opacity:.35">💬<span>WHATSAPP</span></button>`}
+      ${l.email ? `<a href="mailto:${esc(l.email)}?subject=Pittahaya&body=${encodeURIComponent(draftFor(l))}">✉<span>${en() ? 'EMAIL' : 'CORREO'}</span></a>` : `<button disabled style="opacity:.35">✉<span>EMAIL</span></button>`}
+      ${phone ? `<a href="tel:+${phone}">📞<span>${en() ? 'CALL' : 'LLAMAR'}</span></a>` : `<button disabled style="opacity:.35">📞<span>CALL</span></button>`}
+      <a href="/crm/lead.html?id=${l.id}">↗<span>${en() ? 'FILE' : 'FICHA'}</span></a>
+    </div>`;
+  h.hidden = false;
+  const W = innerWidth, H = innerHeight;
+  h.style.left = Math.min(W - 310, Math.max(10, x + 18)) + 'px'; h.style.top = Math.min(H - 260, Math.max(70, y - 60)) + 'px';
+}
+function hideHolo() { document.getElementById('holo').hidden = true; focusId = null; }
+function focusLead(id, open) {
+  const s = stars.find(z => z.id === id); focusId = id;
+  const l = leads.find(z => z.id === id);
+  if (open && l && s) showHolo(l, s.x, s.y);
+}
+
+// ═══════════════ Universo (canvas) ═══════════════
+const cv = document.getElementById('space'), cx2 = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1, CX = 0, CY = 0, R0 = 100, t = 0, pulse = 0, hoverId = null, focusId = null;
+let stars = [], dust = [], bursts = [];
+const RING = { proposal_sent: 1.55, qualified: 2.05, contacted: 2.55, new: 3.05, won: 1.18 };
+function resize() {
+  DPR = Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+  cv.width = W * DPR; cv.height = H * DPR; cx2.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const mob = W < 900; CX = W / 2; CY = mob ? H * 0.38 : H * 0.44;
+  R0 = Math.min(W, H) * (mob ? 0.1 : 0.085);
+  dust = Array.from({ length: mob ? 120 : 260 }, () => ({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.2 + .2, a: Math.random() * .6 + .1, tw: Math.random() * 6 }));
+  layoutStars();
+}
+function layoutStars() {
+  const ghosts = new Map(((brief && brief.forgotten) || []).map(g => [g.id, g.days]));
+  const groups = {};
+  leads.filter(l => l.status !== 'lost').forEach(l => (groups[l.status] = groups[l.status] || []).push(l));
+  const maxR = Math.min(W, H) * (W < 900 ? 0.44 : 0.4);
+  const scale = maxR / (R0 * 3.2);
+  stars = [];
+  Object.entries(groups).forEach(([st, arr]) => {
+    arr.forEach((l, i) => {
+      const g = ghosts.get(l.id);
+      const base = (RING[st] || 3) * R0 * scale;
+      const drift = g ? Math.min(R0 * .7, g * 6) : 0;
+      stars.push({ id: l.id, l, st, rad: base + drift + ((i % 3) - 1) * 6, ang: (i / arr.length) * Math.PI * 2 + (RING[st] || 1) * 1.7, speed: (0.0009 / (RING[st] || 2)) * (g ? .4 : 1),
+        size: 2.6 + Math.min(7, Math.sqrt(Number(l.deal_value) || 0) / 13), color: (STAGE[st] || STAGE.new)[2], ghost: !!g, waiting: st === 'new', x: 0, y: 0 });
+    });
+  });
+}
+function burst() { for (let i = 0; i < 160; i++) bursts.push({ x: CX, y: CY, vx: (Math.random() - .5) * 13, vy: (Math.random() - .5) * 13, life: 1, c: ['#e8c97a', '#e83487', '#fbf1d8'][i % 3] }); }
+function arc(r, from, to, color, w) { cx2.beginPath(); cx2.arc(CX, CY, r, from, to); cx2.strokeStyle = color; cx2.lineWidth = w; cx2.stroke(); }
+function draw() {
+  const energy = speaking ? 1 : listening ? .85 : thinking ? .6 : .25;
+  pulse *= .9;
+  cx2.clearRect(0, 0, W, H);
+  // polvo estelar
+  dust.forEach(d => { cx2.globalAlpha = d.a * (.6 + .4 * Math.sin(t * .02 + d.tw)); cx2.fillStyle = '#fbf1d8'; cx2.fillRect(d.x, d.y, d.r, d.r); });
+  cx2.globalAlpha = 1;
+  // halo
+  const halo = cx2.createRadialGradient(CX, CY, R0 * .3, CX, CY, R0 * 5);
+  halo.addColorStop(0, `rgba(232,52,135,${.22 + energy * .18})`); halo.addColorStop(.4, 'rgba(201,148,58,.06)'); halo.addColorStop(1, 'rgba(0,0,0,0)');
+  cx2.fillStyle = halo; cx2.fillRect(0, 0, W, H);
+  // órbitas guía
+  const maxR = Math.min(W, H) * (W < 900 ? 0.44 : 0.4), scale = maxR / (R0 * 3.2);
+  Object.entries(RING).forEach(([st, k]) => { cx2.setLineDash([2, 7]); arc(k * R0 * scale, 0, Math.PI * 2, 'rgba(232,201,122,.10)', 1); cx2.setLineDash([]); });
+  // anillos HUD con datos
+  const total = Math.max(1, leads.length);
+  const waiting = leads.filter(l => l.status === 'new').length, ghosts = ((brief && brief.forgotten) || []).length;
+  const won = leads.filter(l => l.status === 'won').length;
+  const rot = t * .004;
+  const hud = [[R0 * 1.42, won / total, '#34d399'], [R0 * 1.56, waiting / total, '#e83487'], [R0 * 1.7, ghosts / total, '#a78bfa']];
+  hud.forEach(([r, p, c], i) => { arc(r, 0, Math.PI * 2, 'rgba(255,255,255,.05)', 2); arc(r, -Math.PI / 2 + rot * (i % 2 ? -1 : 1), -Math.PI / 2 + rot * (i % 2 ? -1 : 1) + Math.PI * 2 * Math.max(.02, p), c, 2.4); });
+  // marcas que giran
+  cx2.save(); cx2.translate(CX, CY); cx2.rotate(-t * .002);
+  for (let i = 0; i < 72; i++) { cx2.rotate(Math.PI * 2 / 72); cx2.fillStyle = i % 6 ? 'rgba(232,201,122,.18)' : 'rgba(232,201,122,.55)'; cx2.fillRect(R0 * 1.88, -0.6, i % 6 ? 5 : 10, 1.2); }
+  cx2.restore();
+  // núcleo
+  const R = R0 * (.62 + .03 * Math.sin(t * .05) + energy * .06 + pulse * .05);
+  cx2.beginPath();
+  for (let k = 0; k <= 96; k++) {
+    const a = k / 96 * Math.PI * 2;
+    const wob = (speaking || listening) ? Math.sin(a * 7 + t * .3) * R * .09 * energy + Math.sin(a * 13 - t * .2) * R * .04 * energy : Math.sin(a * 3 + t * .03) * R * .02;
+    const rr = R + wob; k ? cx2.lineTo(CX + Math.cos(a) * rr, CY + Math.sin(a) * rr) : cx2.moveTo(CX + Math.cos(a) * rr, CY + Math.sin(a) * rr);
+  }
+  const core = cx2.createRadialGradient(CX - R * .35, CY - R * .4, R * .05, CX, CY, R * 1.1);
+  core.addColorStop(0, '#fff6e0'); core.addColorStop(.32, '#e8c97a'); core.addColorStop(.72, '#e83487'); core.addColorStop(1, '#4a0e2c');
+  cx2.fillStyle = core; cx2.shadowColor = 'rgba(232,52,135,.9)'; cx2.shadowBlur = 40 + energy * 50; cx2.fill(); cx2.shadowBlur = 0;
+  // texto del núcleo
+  cx2.fillStyle = 'rgba(26,16,4,.75)'; cx2.font = `600 ${Math.max(9, R * .2)}px 'Share Tech Mono', monospace`; cx2.textAlign = 'center';
+  cx2.fillText(thinking ? (en() ? 'THINKING' : 'PENSANDO') : listening ? (en() ? 'LISTENING' : 'ESCUCHO') : 'PITTA', CX, CY + R * .07);
+  // constelación de clientes
+  stars.forEach(s => {
+    s.ang += s.speed; s.x = CX + Math.cos(s.ang) * s.rad; s.y = CY + Math.sin(s.ang) * s.rad * .72;
+    const on = s.id === hoverId || s.id === focusId;
+    if (on) { cx2.beginPath(); cx2.moveTo(CX, CY); cx2.lineTo(s.x, s.y); cx2.strokeStyle = 'rgba(232,201,122,.35)'; cx2.lineWidth = 1; cx2.stroke(); }
+    const blinkA = s.ghost ? .45 + .55 * Math.abs(Math.sin(t * .06 + s.rad)) : 1;
+    const col = s.ghost ? '#fda4af' : s.color;
+    const g = cx2.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.size * 4);
+    g.addColorStop(0, col); g.addColorStop(1, 'rgba(0,0,0,0)');
+    cx2.globalAlpha = .35 * blinkA; cx2.fillStyle = g; cx2.beginPath(); cx2.arc(s.x, s.y, s.size * 4, 0, 7); cx2.fill();
+    cx2.globalAlpha = blinkA; cx2.fillStyle = on ? '#fff' : col; cx2.beginPath(); cx2.arc(s.x, s.y, s.size * (on ? 1.4 : 1), 0, 7); cx2.fill();
+    if (s.waiting) { cx2.globalAlpha = .7 * (1 - ((t * .02 + s.rad) % 1)); cx2.strokeStyle = '#e83487'; cx2.lineWidth = 1.2; cx2.beginPath(); cx2.arc(s.x, s.y, s.size + ((t * .4 + s.rad) % 18), 0, 7); cx2.stroke(); }
+    cx2.globalAlpha = 1;
+    if (on || s.ghost || s.waiting || W > 1200) {
+      cx2.font = `${on ? 600 : 400} ${on ? 13 : 10.5}px Montserrat, sans-serif`; cx2.fillStyle = on ? '#fbf1d8' : (s.ghost ? 'rgba(253,164,175,.85)' : 'rgba(251,241,216,.55)');
+      cx2.textAlign = 'left'; cx2.fillText(first(s.l.name), s.x + s.size + 6, s.y + 4);
+    }
+  });
+  // explosión al ganar
+  bursts = bursts.filter(b => (b.life -= .012) > 0);
+  bursts.forEach(b => { b.x += b.vx; b.y += b.vy; b.vy += .12; cx2.globalAlpha = b.life; cx2.fillStyle = b.c; cx2.fillRect(b.x, b.y, 3, 3); });
+  cx2.globalAlpha = 1;
+  t++;
+  requestAnimationFrame(draw);
+}
+function hit(x, y) { let best = null, bd = 26; stars.forEach(s => { const d = Math.hypot(s.x - x, s.y - y); if (d < Math.max(bd, s.size + 10) && d < bd + 4) { bd = d; best = s; } }); return best; }
+cv.addEventListener('pointermove', e => { const s = hit(e.clientX, e.clientY); hoverId = s ? s.id : null; cv.style.cursor = s ? 'pointer' : (Math.hypot(e.clientX - CX, e.clientY - CY) < R0 ? 'pointer' : 'default'); });
+cv.addEventListener('click', e => {
+  const s = hit(e.clientX, e.clientY);
+  if (s) { focusId = s.id; showHolo(s.l, s.x, s.y); return; }
+  if (Math.hypot(e.clientX - CX, e.clientY - CY) < R0 && brief) { if (speaking) speechSynthesis.cancel(); else say(brief.text); return; }
+  hideHolo(); document.querySelectorAll('.hud').forEach(h => h.classList.remove('open'));
+});
+addEventListener('resize', resize);
+
+// ═══════════════ Arranque ═══════════════
+async function bootLog(lines) {
+  const pre = document.getElementById('bootLog');
+  for (const l of lines) { pre.innerHTML += l + '\n'; await new Promise(r => setTimeout(r, 320)); }
+}
+async function load() {
+  const [L, R, B] = await Promise.all([
+    api({ action: 'leads', limit: 500, offset: 0, sort: 'created_at', order: 'desc' }),
+    api({ action: 'reminders' }).catch(() => ({})),
+    api({ action: 'pitta-brief', lang: LANG }).catch(() => null)
+  ]);
+  leads = (L && L.leads) || []; rem = R; brief = B;
+  layoutStars(); renderPanels();
+}
+async function start() {
+  try {
+    if (!isDemo()) {
+      const cfg = await (await fetch('/api/crm-config')).json();
+      sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+      const { data: { session } } = await sb.auth.getSession();
+      if (!session) { location.href = '/crm/login.html'; return; }
+      token = session.access_token;
+    }
+    document.getElementById('demoTag').hidden = !isDemo();
+    applyLang(); resize(); draw();
+    const p = load();
+    await bootLog([en() ? '› INITIALIZING PITTA CORE' : '› INICIANDO NÚCLEO PITTA', en() ? '› SECURE LINK TO PITTAHAYA CRM' : '› ENLACE SEGURO CON PITTAHAYA CRM']);
+    await p;
+    const ghosts = ((brief && brief.forgotten) || []).length, waiting = leads.filter(l => l.status === 'new').length;
+    await bootLog([
+      `› ${en() ? 'SYNCED' : 'SINCRONIZADOS'} ${leads.length} ${en() ? 'CLIENTS' : 'CLIENTES'} <span class="ok">✓</span>`,
+      `› ${waiting} ${en() ? 'WAITING FOR REPLY' : 'ESPERANDO RESPUESTA'} · ${ghosts} ${en() ? 'GOING SILENT' : 'EN SILENCIO'}`,
+      `› ${en() ? 'VOICE AND REASONING ONLINE' : 'VOZ Y RAZONAMIENTO EN LÍNEA'} <span class="ok">✓</span>`
+    ]);
+    ready = true; document.getElementById('wakeBtn').classList.add('on');
+  } catch (e) { document.getElementById('bootLog').innerHTML += '› ERROR: ' + esc(String(e.message || e).slice(0, 120)); }
+}
+function wake() {
+  if (!ready) return;
+  document.getElementById('boot').classList.add('off');
+  pulse = 1;
+  say(brief ? brief.text : (en() ? 'Good day, Juan. All systems ready.' : 'Hola, Juan. Todos los sistemas listos.'));
+}
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.getElementById('langBtn').textContent = en() ? 'ES' : 'EN';
+  document.getElementById('hAlerts').textContent = en() ? 'ALERTS' : 'ALERTAS';
+  document.getElementById('hToday').textContent = en() ? 'TODAY' : 'HOY';
+  document.getElementById('mtA').textContent = en() ? 'Alerts' : 'Alertas';
+  document.getElementById('mtT').textContent = en() ? 'Today' : 'Hoy';
+  document.getElementById('wakeBtn').textContent = en() ? 'Tap to wake' : 'Toca para despertar';
+  document.getElementById('q').placeholder = ph();
+  chips();
+}
+async function toggleLang() {
+  LANG = en() ? 'es' : 'en'; try { localStorage.setItem('crm_lang', LANG); } catch (e) {}
+  applyLang(); brief = await api({ action: 'pitta-brief', lang: LANG }).catch(() => brief); renderPanels(); if (brief) say(brief.text);
+}
+setInterval(() => { document.getElementById('clock').textContent = new Date().toLocaleTimeString(en() ? 'en-CA' : 'es-EC', { hour: '2-digit', minute: '2-digit' }); }, 1000);
+// Atajos: espacio = hablar (si no escribes), Esc = cerrar
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { hideHolo(); speechSynthesis.cancel(); }
+  if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT' && !document.getElementById('boot').classList.contains('off')) { e.preventDefault(); wake(); }
+  else if (e.code === 'Space' && document.activeElement.tagName !== 'INPUT') { e.preventDefault(); listen(); }
+});
+// Refresco en segundo plano cada 60 s
+setInterval(() => { if (!document.hidden && ready) load().catch(() => {}); }, 60000);
+if ('speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => {};
+start();
+</script>
+</body>
+</html>

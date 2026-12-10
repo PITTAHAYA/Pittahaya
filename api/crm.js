@@ -1516,6 +1516,47 @@ async function postPittaAsk(req, res) {
   return res.status(200).json({ answer: answer || (lang === 'en' ? 'I could not think right now. Try again in a moment.' : 'No pude pensar en este momento. Intenta de nuevo.'), mentioned, ai: true });
 }
 
+
+// PITTA actúa: entiende una orden y devuelve { say, action } para que la
+// interfaz la ejecute (abrir, WhatsApp, correo, llamar, marcar, mover etapa).
+const PITTA_ACTIONS = ['open', 'whatsapp', 'email', 'call', 'mark_contacted', 'move_stage', 'briefing', 'none'];
+function pittaLocalIntent(q, leads, lang) {
+  const t = q.toLowerCase();
+  const who = leads.find(l => l.name && t.includes(String(l.name).toLowerCase().split(/\s+/)[0]) && String(l.name).split(/\s+/)[0].length > 2);
+  const en = lang === 'en';
+  if (/(resumen|briefing|qué tengo|que tengo|mi día|mi dia|what.*today|my day)/.test(t)) return { say: '', action: { type: 'briefing' } };
+  if (!who) return null;
+  const nm = who.name;
+  if (/(whatsapp|escr[ií]bele|mensaje|text|message)/.test(t)) return { say: en ? `Opening WhatsApp with ${nm}.` : `Abriendo WhatsApp con ${nm}.`, action: { type: 'whatsapp', lead_id: who.id } };
+  if (/(correo|email|mail)/.test(t)) return { say: en ? `Drafting an email to ${nm}.` : `Preparando un correo para ${nm}.`, action: { type: 'email', lead_id: who.id } };
+  if (/(llama|llamar|call)/.test(t)) return { say: en ? `Calling ${nm}.` : `Llamando a ${nm}.`, action: { type: 'call', lead_id: who.id } };
+  if (/(contactad|contacted)/.test(t)) return { say: en ? `Marking ${nm} as contacted.` : `Marco a ${nm} como contactado.`, action: { type: 'mark_contacted', lead_id: who.id } };
+  if (/(abre|abrir|open|muestra|show|ficha)/.test(t)) return { say: en ? `Opening ${nm}.` : `Abriendo la ficha de ${nm}.`, action: { type: 'open', lead_id: who.id } };
+  return null;
+}
+async function postPittaCommand(req, res) {
+  const lang = (req.body && req.body.lang) === 'en' ? 'en' : 'es';
+  const q = sanitize(req.body && req.body.q, 500);
+  if (!q) return res.status(400).json({ error: 'Orden vacía' });
+  const f = await pittaFacts();
+  const local = pittaLocalIntent(q, f.leads, lang);
+  if (local && local.action && local.action.lead_id) { const l = f.leads.find(x => x.id === local.action.lead_id); local.lead = { id: l.id, name: l.name, phone: l.phone, email: l.email, country: l.country, status: l.status }; }
+  if (!process.env.LLM_API_KEY) {
+    return res.status(200).json(local || { say: lang === 'en' ? 'I understood the client but not the action. Try: open, WhatsApp, email, call or mark contacted.' : 'Entiendo órdenes como: abre, escríbele por WhatsApp, correo, llama o marca contactado a un cliente. Para conversar libremente necesito la clave de IA.', action: { type: 'none' } });
+  }
+  const compact = f.leads.slice(0, 220).map(l => ({ id: l.id, n: l.name, co: l.company, st: l.status, pr: l.priority, sv: l.service, c: l.country, v: Number(l.deal_value) || 0, paid: Number(l.amount_paid) || 0, created: String(l.created_at).slice(0, 10), next: l.next_followup, ph: l.phone ? 1 : 0, em: l.email ? 1 : 0 }));
+  const out = await pittaLLM(PITTA_SYS(lang) + ` You can also ACT. Reply with STRICT JSON only, no prose outside JSON: {"say": string (max 70 words, spoken aloud), "action": {"type": one of ${JSON.stringify(PITTA_ACTIONS)}, "lead_id": string|null, "stage": one of ["new","contacted","qualified","proposal_sent","won","lost"]|null, "draft": string|null (message text for whatsapp/email in the client's language)}}. Use type "none" when Juan only asks a question. Only use lead_id values from the data.`,
+    `Today ${new Date().toISOString().slice(0, 10)}. Juan says: "${q}". Forgotten: ${JSON.stringify(f.forgotten.slice(0, 8))}. Meetings: ${JSON.stringify(f.meetings)}. Owed: ${JSON.stringify(f.owed)}. Clients: ${JSON.stringify(compact)}`, 700);
+  let parsed = null;
+  try { parsed = JSON.parse(String(out || '').replace(/^```(json)?|```$/g, '').trim().match(/\{[\s\S]*\}/)[0]); } catch (e) {}
+  if (!parsed || typeof parsed.say !== 'string') return res.status(200).json(local || { say: out || (lang === 'en' ? 'Say that again?' : '¿Me lo repites?'), action: { type: 'none' } });
+  const a = parsed.action || {};
+  const lead = f.leads.find(l => l.id === a.lead_id) || null;
+  const action = { type: PITTA_ACTIONS.includes(a.type) ? a.type : 'none', lead_id: lead ? lead.id : null, stage: ACTIVE.concat(['won', 'lost']).includes(a.stage) ? a.stage : null, draft: a.draft ? String(a.draft).slice(0, 800) : null };
+  if (action.type !== 'none' && action.type !== 'briefing' && !action.lead_id) action.type = 'none';
+  return res.status(200).json({ say: parsed.say.slice(0, 600), action, lead: lead ? { id: lead.id, name: lead.name, phone: lead.phone, email: lead.email, country: lead.country, status: lead.status } : null });
+}
+
 // Enlace privado del calendario (.ics) para suscribirlo en el teléfono.
 function calendarToken() {
   const seed = process.env.CALENDAR_TOKEN || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -1607,6 +1648,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && action === 'agenda') return await getAgenda(req, res);
     if (req.method === 'GET'  && action === 'pitta-brief') return await getPittaBrief(req, res);
     if (req.method === 'POST' && action === 'pitta-ask') return await postPittaAsk(req, res);
+    if (req.method === 'POST' && action === 'pitta-command') return await postPittaCommand(req, res);
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);
     if (req.method === 'GET' && action === 'ai-followup' && id) return await getAiFollowup(req, res, id);
     if (req.method === 'GET'   && action === 'autopilot') return await getAutopilot(req, res);

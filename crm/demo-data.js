@@ -122,6 +122,19 @@
       if (a === 'lead-autofollow') leads.forEach(function (l) { if (l.id === (params.id || body.id)) l.autofollow = body.autofollow !== false; });
       if (a === 'run-followups') return { ok: true, enabled: true, sent: 2, considered: 11, details: [] };
       if (a === 'autopilot') return { enabled: true };
+      if (a === 'pitta-command') {
+        var e3 = body.lang === 'en', t3 = String(body.q || '').toLowerCase();
+        if (/(resumen|briefing|qué tengo|que tengo|today|my day)/.test(t3)) return { say: '', action: { type: 'briefing' } };
+        var w = leads.filter(function (l) { return t3.indexOf(l.name.split(' ')[0].toLowerCase()) > -1; })[0];
+        var L3 = w ? { id: w.id, name: w.name, phone: w.phone, email: w.email, country: w.country, status: w.status } : null;
+        if (w && /(whatsapp|escr[ií]bele|mensaje|message)/.test(t3)) return { say: e3 ? 'Opening WhatsApp with ' + w.name + '. I drafted a warm follow-up for you.' : 'Abriendo WhatsApp con ' + w.name + '. Te dejé redactado un seguimiento cálido.', action: { type: 'whatsapp', lead_id: w.id }, lead: L3 };
+        if (w && /(gan|won|cerr)/.test(t3)) return { say: e3 ? 'Moving ' + w.name + ' to won. Congratulations, Juan.' : 'Muevo a ' + w.name + ' a ganado. Felicidades, Juan.', action: { type: 'move_stage', lead_id: w.id, stage: 'won' }, lead: L3 };
+        if (w && /(abre|open|ficha|muestra)/.test(t3)) return { say: e3 ? 'Opening ' + w.name + '.' : 'Abriendo la ficha de ' + w.name + '.', action: { type: 'open', lead_id: w.id }, lead: L3 };
+        if (w) return { say: e3 ? w.name + ' from ' + w.company + ' is at ' + w.status.replace('_', ' ') + ', worth ' + w.deal_value + '. I would follow up today.' : w.name + ' de ' + w.company + ' está en ' + w.status.replace('_', ' ') + ', vale ' + w.deal_value + '. Yo le daría seguimiento hoy.', action: { type: 'none', lead_id: w.id }, lead: L3 };
+        if (/(debe|owe|cobr)/.test(t3)) return { say: e3 ? 'Liam Bennett owes you 3,600 Canadian dollars and Diego Cordero 1,950. Liam is four days late; he is the priority.' : 'Liam Bennett te debe 3.600 dólares canadienses y Diego Cordero 1.950. Liam ya va cuatro días tarde: es la prioridad.', action: { type: 'none' } };
+        if (/(olvid|forget|silen)/.test(t3)) return { say: e3 ? 'Sofía Andrade, Charlotte Moreau and Mateo Salvador have gone quiet. Charlotte is the most valuable: six thousand four hundred.' : 'Sofía Andrade, Charlotte Moreau y Mateo Salvador se quedaron en silencio. Charlotte es la más valiosa: seis mil cuatrocientos.', action: { type: 'none' } };
+        return { say: e3 ? 'Your best bet this week is Charlotte Moreau: proposal sent, six thousand four hundred, and she has been silent five days. Want me to message her?' : 'Tu mejor jugada esta semana es Charlotte Moreau: propuesta enviada, seis mil cuatrocientos, y lleva cinco días en silencio. ¿Le escribo?', action: { type: 'none' } };
+      }
       if (a === 'pitta-ask') {
         var en2 = body.lang === 'en', q = String(body.q || '').toLowerCase();
         var hit = leads.filter(function (l) { return q.indexOf(l.name.split(' ')[0].toLowerCase()) > -1; })[0];
