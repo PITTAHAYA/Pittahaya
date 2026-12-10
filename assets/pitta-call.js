@@ -23,7 +23,8 @@
       busy: "Demasiadas pruebas por ahora. Inténtalo más tarde o escríbenos por WhatsApp.",
       error: "La recepcionista no está disponible ahora mismo. Inténtalo en un momento o escríbenos por WhatsApp.",
       net: "Tu conexión a internet parece inestable. Revisa tu wifi o tus datos y vuelve a intentarlo.",
-      offline: "Parece que no tienes conexión a internet. Conéctate y vuelve a intentarlo."
+      offline: "Parece que no tienes conexión a internet. Conéctate y vuelve a intentarlo.",
+      consent: "Para llamar, primero marca la casilla para aceptar los Términos y la Política de Privacidad."
     },
     en: {
       start: "Talk to our AI receptionist",
@@ -36,7 +37,8 @@
       busy: "Too many demos right now. Try again later or message us on WhatsApp.",
       error: "Our receptionist isn't available right now. Please try again in a moment or message us on WhatsApp.",
       net: "Your internet connection seems unstable. Check your wifi or data and try again.",
-      offline: "It looks like you're offline. Connect to the internet and try again."
+      offline: "It looks like you're offline. Connect to the internet and try again.",
+      consent: "To call, first tick the box to accept the Terms and Privacy Policy."
     }
   }[lang];
 
@@ -145,9 +147,19 @@
     });
   }
 
+  var consentBox = root.querySelector(".pitta-call__consent input");
+  if (consentBox) consentBox.addEventListener("change", function () { root.classList.remove("is-required"); });
+
   btn.addEventListener("click", function () {
     if (live) { client.stopCall(); return; }
     if (busy) return;
+    // Aceptación expresa obligatoria antes de grabar (LOPDP Art. 8, PIPEDA).
+    if (!consentBox || !consentBox.checked) {
+      root.classList.add("is-required");
+      status.textContent = T.consent;
+      if (consentBox) consentBox.focus();
+      return;
+    }
     busy = true;
     btn.disabled = true;
     btn.classList.add("is-connecting");
@@ -166,7 +178,7 @@
             return fetch("/api/web-call", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ lang: lang, turnstileToken: r[0] || undefined })
+              body: JSON.stringify({ lang: lang, turnstileToken: r[0] || undefined, privacy_consent: true })
             });
           }).then(function (res) {
             resetTurnstile();

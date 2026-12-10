@@ -56,7 +56,8 @@
     inputAria:     "Type your message",
     sendLabel:     "Send",
     privacyNote:   "AI assistant (the same one as our WhatsApp & Instagram). See our Privacy Policy.",
-    legal:         ["By chatting you accept our ", "Privacy Policy", " and ", "Terms"],
+    legal:         ["I accept the ", "Privacy Policy", " and the ", "Terms"],
+    consentNeeded: "To chat, first tick the box to accept our Privacy Policy and Terms.",
     legalUrls:     ["/en/privacy.html", "/en/terms.html"],
     rateLimited:   "You're writing faster than I can keep up 🙂 Give me a few seconds and try again.",
     initialPrompts:["How much does it cost?", "AI automation", "Show demos", "Why Pittahaya?"],
@@ -112,7 +113,8 @@
     inputAria:     "Escribe tu mensaje",
     sendLabel:     "Enviar",
     privacyNote:   "Asistente con IA (el mismo de WhatsApp e Instagram). Ver Política de Privacidad.",
-    legal:         ["Al chatear aceptas nuestra ", "Política de Privacidad", " y ", "Términos"],
+    legal:         ["Acepto la ", "Política de Privacidad", " y los ", "Términos"],
+    consentNeeded: "Para chatear, primero marca la casilla para aceptar nuestra Política de Privacidad y Términos.",
     legalUrls:     ["/privacidad.html", "/terminos.html"],
     rateLimited:   "Vas más rápido que yo 🙂 Dame unos segundos y vuelve a intentarlo.",
     initialPrompts:["¿Cuánto cuesta?", "Automatización con IA", "Ver demos", "¿Por qué Pittahaya?"],
@@ -323,7 +325,25 @@
   const privacy = make("div", "pitahaya-chat__privacy");
   const privacyLink = make("a", "", T.legal[1]); privacyLink.href = T.legalUrls[0];
   const termsLink = make("a", "", T.legal[3]); termsLink.href = T.legalUrls[1];
-  privacy.append(T.legal[0], privacyLink, T.legal[2], termsLink);
+  // Aceptación expresa obligatoria (LOPDP Art. 8, PIPEDA): sin casilla marcada no se envía nada.
+  const CONSENT_KEY = "pth_chat_consent_v3_3";
+  const consentLabel = make("label", "pitahaya-chat__consent");
+  const consentBox = make("input");
+  consentBox.type = "checkbox";
+  let consentStored = false;
+  try { consentStored = localStorage.getItem(CONSENT_KEY) === "1"; } catch (e) {}
+  consentBox.checked = consentStored;
+  consentBox.addEventListener("change", () => {
+    privacy.classList.remove("is-required");
+    try { consentBox.checked ? localStorage.setItem(CONSENT_KEY, "1") : localStorage.removeItem(CONSENT_KEY); } catch (e) {}
+  });
+  const consentText = make("span");
+  consentText.append(T.legal[0], privacyLink, T.legal[2], termsLink);
+  consentLabel.append(consentBox, consentText);
+  privacy.append(consentLabel);
+  const consentMsg = make("div", "pitahaya-chat__consent-msg", T.consentNeeded);
+  consentMsg.setAttribute("role", "alert");
+  privacy.append(consentMsg);
 
   panel.append(header, messages, quick, form, privacy);
   root.append(launcher, panel);
@@ -1332,7 +1352,7 @@
     fetch(CHAT_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ sessionId, text: rawText })
+      body: JSON.stringify({ sessionId, text: rawText, privacy_consent: true })
     })
       .then(res => {
         if (res.status === 429) return { rateLimited: true };
@@ -1414,6 +1434,11 @@
   function handleUserMessage(value) {
     const text = String(value || "").trim();
     if (!text) return;
+    if (!consentBox.checked) {
+      privacy.classList.add("is-required");
+      consentBox.focus();
+      return;
+    }
 
     // Try to learn the user's name on the way in
     if (!state.name) {

@@ -469,6 +469,10 @@ module.exports = async function handler(req, res) {
   if (!lead.name || !isEmail(lead.email) || !lead.company || !lead.service || !lead.message) {
     return sendJson(res, 422, { success: false, ok: false, error: "Completa todos los campos antes de enviar." });
   }
+  // Aceptación expresa obligatoria de Términos y Privacidad (LOPDP Art. 8, PIPEDA): sin ella no se guarda nada.
+  if (!lead.privacy_consent) {
+    return sendJson(res, 422, { success: false, ok: false, error: "Debes aceptar la Política de Privacidad y los Términos para enviar." });
+  }
 
   // Cloudflare Turnstile — real human verification (a bot cannot forge a valid
   // token). Only enforced once TURNSTILE_SECRET_KEY is set in Vercel; before

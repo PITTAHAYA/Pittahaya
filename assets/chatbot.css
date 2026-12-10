@@ -523,3 +523,10 @@ html.js .hero [data-reveal]{
     min-height:48px;
   }
 }
+
+/* Casilla de aceptación obligatoria */
+.pitahaya-chat__consent{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.pitahaya-chat__consent input{flex:none;width:15px;height:15px;margin:1px 0 0;accent-color:#e6bf74;cursor:pointer}
+.pitahaya-chat__consent-msg{display:none;margin-top:6px;color:#ff9b9b;font-size:11.5px}
+.pitahaya-chat__privacy.is-required .pitahaya-chat__consent-msg{display:block}
+.pitahaya-chat__privacy.is-required .pitahaya-chat__consent{color:#ffd2d2}

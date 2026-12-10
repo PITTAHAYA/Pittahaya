@@ -117,6 +117,11 @@ module.exports = async function handler(req, res) {
   const lang = body && body.lang === "en" ? "en" : "es";
   const ip = getClientIp(req);
 
+  // Sin aceptación expresa de Términos y Privacidad no se inicia (ni se graba) ninguna llamada.
+  if (!body || body.privacy_consent !== true) {
+    return sendJson(res, 400, { error: "privacy_consent_required" });
+  }
+
   // Primero el anti-bot: un bot no debe gastar el cupo de la gente real.
   if (!(await verifyTurnstile(body && body.turnstileToken, ip))) {
     return sendJson(res, 403, { error: "bot_check_failed" });

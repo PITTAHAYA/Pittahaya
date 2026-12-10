@@ -38,3 +38,9 @@
 .pitta-call__aviso{margin:0;font-size:12px;line-height:1.5;color:rgba(244,239,230,.5);max-width:46ch}
 .pitta-call__aviso a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .pitta-call__aviso a:hover{color:var(--pc-marfil)}
+
+/* Casilla de aceptación obligatoria */
+.pitta-call__consent{display:flex;gap:8px;align-items:flex-start;justify-content:center;cursor:pointer}
+.pitta-call__consent input{flex:none;width:15px;height:15px;margin:2px 0 0;accent-color:#e6bf74;cursor:pointer}
+.pitta-call.is-required .pitta-call__consent{color:#ffd2d2}
+.pitta-call.is-required .pitta-call__status{color:#ff9b9b}
