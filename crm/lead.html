@@ -155,7 +155,7 @@
   .task-delete { background: none; border: none; color: #555; cursor: pointer; font-size: 11px; transition: color 0.2s; padding: 2px 4px; }
   .task-delete:hover { color: #ef4444; }
 
-  input[type="text"], input[type="date"], input[type="number"] {
+  input[type="text"], input[type="email"], input[type="date"], input[type="number"] {
     background: var(--onyx-4); border: 1px solid var(--border); color: #e5e5e5;
     font-family: 'Montserrat', sans-serif; font-size: 13px; padding: 9px 12px;
     border-radius: 1px; outline: none; transition: border-color 0.2s; width: 100%; box-sizing: border-box;
@@ -757,7 +757,7 @@ function renderProfileHero(lead, since) {
       <div class="ph-id">
         <div class="ph-eyebrow"><span class="ph-live"></span>${en ? 'Client profile' : 'Ficha del cliente'} · ${t('lead_since')(since)}</div>
         <h1 class="lead-name-header">${esc(lead.name)}</h1>
-        <div class="ph-company">${esc(lead.company || lead.service || '')}${lead.company && lead.service ? ` <span>· ${esc(lead.service)}</span>` : ''}</div>
+        ${(() => { const co = (lead.company && lead.company.trim() !== '—') ? lead.company : ''; return `<div class="ph-company">${esc(co || lead.service || '')}${co && lead.service ? ` <span>· ${esc(lead.service)}</span>` : ''}</div>`; })()}
         <div class="ph-chips">
           <span class="badge badge-${lead.status}">${statusLabel(lead.status)}</span>
           <span class="ph-chip"><span class="dot dot-${lead.priority}"></span>${priorityLabel(lead.priority)}</span>
