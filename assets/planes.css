@@ -382,3 +382,10 @@ details[open] > summary .pl-plus{transform:rotate(45deg);border-color:var(--cham
   .pl-page .phead-t{font-size:clamp(40px,4.6vw,72px)}
 }
 @media (max-width:860px){.pl-elige{display:none}}
+
+/* ── Planes por separado ── */
+.pl-solo{margin:clamp(48px,7vw,88px) 0 0;max-width:640px}
+.pl-solo .pl-h2{font-size:clamp(28px,3.4vw,44px)}
+.pl-solo__p{margin:14px 0 0;color:var(--marfil-2);font-size:15.5px;line-height:1.55}
+.pl-rail--solo{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:760px){ .pl-solo{margin-top:40px} .pl-solo__p{font-size:14.5px} }
