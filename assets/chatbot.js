@@ -1349,6 +1349,14 @@
 
     // Cerebro real: el mismo bot de WhatsApp/Instagram vía /api/chat (rewrite en vercel.json).
     // Si la red falla, caemos a las respuestas locales.
+    // Una vez por sesión: el servidor anota el país real del visitante (por IP)
+    // para que su lead aparezca en el CRM con la bandera correcta.
+    try {
+      if (!sessionStorage.getItem("pth_geo_" + sessionId)) {
+        sessionStorage.setItem("pth_geo_" + sessionId, "1");
+        fetch("/api/chat-geo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId }) }).catch(() => {});
+      }
+    } catch (e) {}
     fetch(CHAT_API, {
       method: "POST",
       headers: { "Content-Type": "application/json" },

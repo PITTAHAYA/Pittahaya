@@ -7,7 +7,7 @@
 const { timingSafeEqual } = require("crypto");
 const {
   cleanText, cleanMessage, isEmail, sendJson, getClientIp, parseBody,
-  insertLead, sendAdminNotification, sendLeadConfirmation, responseHeaders, buildConsent
+  insertLead, sendAdminNotification, sendLeadConfirmation, responseHeaders, buildConsent, detectCountry
 } = require("./submit-lead.js")._shared;
 
 const WINDOW_MS = 60 * 1000;
@@ -222,6 +222,7 @@ module.exports = async function handler(req, res) {
       utm_medium: "phone",
       utm_campaign: null,
       // Consentimiento solo si el agente lo pidió explícitamente en la llamada.
+      country: detectCountry({ phone, lang }) || "ec",
       ...buildConsent({ accepted: body.privacy_consent === true, source: body.web_call ? "web_call" : "voice_agent", lang, ip: null, userAgent: "pittahaya-voice-agent" })
     };
     const saved = await insertLead(lead);

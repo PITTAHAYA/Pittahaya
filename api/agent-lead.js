@@ -5,12 +5,28 @@
 // llamada si hay hora y avisa al dueño. Nunca se expone en el navegador.
 const {
   cleanText, cleanMessage, isEmail, sendJson, getClientIp, parseBody,
-  insertLead, sendAdminNotification, buildConsent
+  insertLead, sendAdminNotification, buildConsent, detectCountry
 } = require("./submit-lead.js")._shared;
 const {
-  cleanSecret, safeEqual, makeLimiter, addNote, patchLead, findLead,
+  cleanSecret, safeEqual, makeLimiter, addNote, patchLead, findLead, sb,
   esc, crmLink, telegram, resend, ownerEmail, fromEmail, sendMail, scheduleMeeting, validTz, fmtWhen
 } = require("../lib/lead-core.js");
+
+
+// País del lead del chat: el widget de pittahaya.com guarda el país real del
+// visitante (por IP) para su sesión; si no hay, zona horaria / teléfono / idioma.
+const chatCountry = async (body, { timezone, phone, lang }) => {
+  let ipCountry = null;
+  const m = /^web:([0-9a-f-]{36})$/i.exec(String(body.external_id || ""));
+  if (m) {
+    try {
+      const rows = await sb(`crm_settings?key=eq.${encodeURIComponent("chatgeo:" + m[1].toLowerCase())}&select=value`);
+      ipCountry = rows && rows[0] && rows[0].value && rows[0].value.country;
+      timezone = timezone || (rows && rows[0] && rows[0].value && rows[0].value.tz);
+    } catch (e) { /* sin dato de ubicación */ }
+  }
+  return detectCountry({ ipCountry, timezone, phone, lang }) || "ec";
+};
 
 const tooManyHits = makeLimiter(60 * 1000, 60);
 const tooManyFails = makeLimiter(60 * 1000, 10);
@@ -158,6 +174,7 @@ module.exports = async function handler(req, res) {
         utm_source: `chatbot-${channel}`,
         utm_medium: "chat",
         utm_campaign: null,
+        country: await chatCountry(body, { timezone, phone, lang }),
         ...buildConsent({ accepted: true, source: "chat", lang, ip: null, userAgent: "pittahaya-chatbot-" + channel })
       };
       const saved = await insertLead(lead);

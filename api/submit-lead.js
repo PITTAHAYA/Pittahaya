@@ -158,6 +158,26 @@ const buildConsent = ({ accepted, source, lang, ip, userAgent }) => {
 };
 const CONSENT_FIELDS = ["privacy_consent", "consent_at", "consent_version", "consent_text", "consent_source", "consent_lang", "consent_ip", "consent_user_agent"];
 
+
+// ── País del lead (🇪🇨 / 🇨🇦) ──────────────────────────────────────
+// Señales en orden de confianza: país por IP (Vercel), zona horaria,
+// prefijo telefónico y, al final, el idioma. Solo opera en EC y CA.
+const CA_TZ = /^America\/(Vancouver|Toronto|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton|Whitehorse|Yellowknife|Iqaluit|Dawson|Dawson_Creek|Fort_Nelson|Glace_Bay|Goose_Bay|Swift_Current|Rankin_Inlet|Resolute|Cambridge_Bay|Inuvik|Atikokan|Blanc-Sablon|Creston)$/;
+const detectCountry = ({ ipCountry, timezone, phone, lang } = {}) => {
+  const ipc = String(ipCountry || "").toUpperCase();
+  if (ipc === "CA") return "ca";
+  if (ipc === "EC") return "ec";
+  const tz = String(timezone || "");
+  if (CA_TZ.test(tz)) return "ca";
+  if (/^(America\/Guayaquil|Pacific\/Galapagos)$/.test(tz)) return "ec";
+  const d = String(phone || "").replace(/[^\d+]/g, "");
+  if (/^\+?593/.test(d)) return "ec";
+  if (/^\+1\d{10}$/.test(d)) return "ca";
+  if (lang === "en") return "ca";
+  if (lang === "es") return "ec";
+  return null;
+};
+
 const mapLead = (body, req) => {
   const service = cleanText(body.service || body.servicio || body.plan || body.need, 120);
   // The contact form's "what you need" dropdown is the client's selection —
@@ -186,6 +206,12 @@ const mapLead = (body, req) => {
     utm_source: cleanText(body.utm_source, 100) || null,
     utm_medium: cleanText(body.utm_medium, 100) || null,
     utm_campaign: cleanText(body.utm_campaign, 100) || null,
+    country: detectCountry({
+      ipCountry: req.headers["x-vercel-ip-country"],
+      timezone: req.headers["x-vercel-ip-timezone"] || body.timezone,
+      phone: body.phone || body.telefono,
+      lang: /\/en\//.test(String(body.source_page || req.headers.referer || "")) ? "en" : "es"
+    }) || "ec",
     // Prueba completa del consentimiento (ver buildConsent).
     ...buildConsent({
       accepted: body.privacy_consent === "yes" || body.privacy_consent === true || body.privacy_consent === "true",
@@ -200,7 +226,7 @@ const mapLead = (body, req) => {
 // Columnas que podrían no existir si aún no se corrió la migración. Si falta
 // alguna, se quita SOLO esa (no todas) para no perder el lead, y se registra un
 // error visible [CONSENT-NOT-SAVED] — el aviso también va en el correo admin.
-const OPTIONAL_LEAD_FIELDS = [...CONSENT_FIELDS, "social"];
+const OPTIONAL_LEAD_FIELDS = [...CONSENT_FIELDS, "social", "country"];
 const missingColumnOf = (details) => {
   const m = /'([a-z_]+)' column/i.exec(details || "") || /column "?([a-z_]+)"? (?:of relation|does not exist)/i.exec(details || "");
   return m ? m[1] : null;
@@ -575,6 +601,7 @@ module.exports = async function handler(req, res) {
 // Shared with api/voice-lead.js (AI phone agent) so both paths save leads and
 // send emails exactly the same way.
 module.exports._shared = {
+  detectCountry,
   consentLostWarning: (saved) => { const l = ((saved && saved.droppedColumns) || []).filter(c => CONSENT_FIELDS.includes(c)); return l.length ? "La base no guardó: " + l.join(", ") + ". Corre sql/crm-consent-upgrade.sql en Supabase." : null; },
   buildConsent, CONSENT_FIELDS, CONSENT_VERSION,
   cleanText, cleanMessage, isEmail, sendJson, getClientIp, parseBody,
