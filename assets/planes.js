@@ -21,18 +21,22 @@
     if (!rail) return;
     var cards = rail.querySelectorAll(".pl-card");
 
+    /* posición de la tarjeta medida dentro del carrete (no depende del offsetParent) */
+    function x(c) {
+      return rail.scrollLeft + c.getBoundingClientRect().left - rail.getBoundingClientRect().left;
+    }
     function ir(i, suave) {
       var c = cards[i];
       if (!c) return;
       rail.scrollTo({
-        left: c.offsetLeft - (rail.clientWidth - c.offsetWidth) / 2,
+        left: x(c) - (rail.clientWidth - c.offsetWidth) / 2,
         behavior: suave && !reduce ? "smooth" : "auto"
       });
     }
     function marcar() {
       var centro = rail.scrollLeft + rail.clientWidth / 2, mejor = 0, dist = Infinity;
       Array.prototype.forEach.call(cards, function (c, i) {
-        var d = Math.abs(c.offsetLeft + c.offsetWidth / 2 - centro);
+        var d = Math.abs(x(c) + c.offsetWidth / 2 - centro);
         if (d < dist) { dist = d; mejor = i; }
       });
       Array.prototype.forEach.call(dots, function (b, i) {
