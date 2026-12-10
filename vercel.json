@@ -112,6 +112,7 @@
     }
   ],
   "crons": [
-    { "path": "/api/cron-followups", "schedule": "0 15 * * *" }
+    { "path": "/api/cron-followups", "schedule": "0 15 * * *" },
+    { "path": "/api/pitta-watch", "schedule": "*/10 * * * *" }
   ]
 }

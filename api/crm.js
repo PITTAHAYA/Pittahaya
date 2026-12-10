@@ -1540,6 +1540,15 @@ async function postPittaCommand(req, res) {
   if (!q) return res.status(400).json({ error: 'Orden vacía' });
   const f = await pittaFacts();
   const local = pittaLocalIntent(q, f.leads, lang);
+  if (process.env.LLM_API_KEY && !(local && ['open', 'whatsapp', 'email', 'call'].includes(local.action.type))) {
+    try {
+      const { runPitta } = require('../lib/pitta-agent.js');
+      const hist = Array.isArray(req.body && req.body.history) ? req.body.history.slice(-8).filter(m => m && ['user', 'assistant'].includes(m.role)).map(m => ({ role: m.role, content: sanitize(m.content, 1500) || '' })) : [];
+      const out = await runPitta(q, { lang, channel: 'crm', history: hist });
+      if (local && local.action.type === 'briefing') return res.status(200).json(local);
+      return res.status(200).json({ say: out.text, action: { type: 'none' }, pending: out.pending, links: out.links, did: out.did, agent: true });
+    } catch (e) { console.error('pitta_agent', e.message); }
+  }
   if (local && local.action && local.action.lead_id) { const l = f.leads.find(x => x.id === local.action.lead_id); local.lead = { id: l.id, name: l.name, phone: l.phone, email: l.email, country: l.country, status: l.status }; }
   if (!process.env.LLM_API_KEY) {
     return res.status(200).json(local || { say: lang === 'en' ? 'I understood the client but not the action. Try: open, WhatsApp, email, call or mark contacted.' : 'Entiendo órdenes como: abre, escríbele por WhatsApp, correo, llama o marca contactado a un cliente. Para conversar libremente necesito la clave de IA.', action: { type: 'none' } });
@@ -1555,6 +1564,25 @@ async function postPittaCommand(req, res) {
   const action = { type: PITTA_ACTIONS.includes(a.type) ? a.type : 'none', lead_id: lead ? lead.id : null, stage: ACTIVE.concat(['won', 'lost']).includes(a.stage) ? a.stage : null, draft: a.draft ? String(a.draft).slice(0, 800) : null };
   if (action.type !== 'none' && action.type !== 'briefing' && !action.lead_id) action.type = 'none';
   return res.status(200).json({ say: parsed.say.slice(0, 600), action, lead: lead ? { id: lead.id, name: lead.name, phone: lead.phone, email: lead.email, country: lead.country, status: lead.status } : null });
+}
+
+
+async function postPittaApprove(req, res) {
+  const { approvePending } = require('../lib/pitta-agent.js');
+  const id = String((req.body && req.body.id) || '').replace(/[^a-f0-9]/g, '').slice(0, 24);
+  if (!id) return res.status(400).json({ error: 'id' });
+  return res.status(200).json(await approvePending(id, !!(req.body && req.body.approve)));
+}
+async function postPittaTelegramSetup(req, res) {
+  const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
+  if (!token || !chat) return res.status(400).json({ error: 'Falta TELEGRAM_BOT_TOKEN o TELEGRAM_CHAT_ID en Vercel' });
+  const { webhookSecret } = require('./telegram.js');
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  const r = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ url: `https://${host}/api/telegram`, secret_token: webhookSecret(), allowed_updates: ['message', 'callback_query'], drop_pending_updates: true }) });
+  const j = await r.json().catch(() => ({}));
+  if (j.ok) await fetch(`https://api.telegram.org/bot${token}/sendMessage`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ chat_id: chat, text: 'PITTA en línea, Juan. Desde ahora puedes hablarme aquí. Prueba: "¿qué tengo hoy?"' }) });
+  return res.status(j.ok ? 200 : 500).json({ ok: !!j.ok, description: j.description || null });
 }
 
 // Enlace privado del calendario (.ics) para suscribirlo en el teléfono.
@@ -1649,6 +1677,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET'  && action === 'pitta-brief') return await getPittaBrief(req, res);
     if (req.method === 'POST' && action === 'pitta-ask') return await postPittaAsk(req, res);
     if (req.method === 'POST' && action === 'pitta-command') return await postPittaCommand(req, res);
+    if (req.method === 'POST' && action === 'pitta-approve') return await postPittaApprove(req, res);
+    if (req.method === 'POST' && action === 'pitta-telegram-setup') return await postPittaTelegramSetup(req, res);
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);
     if (req.method === 'GET' && action === 'ai-followup' && id) return await getAiFollowup(req, res, id);
     if (req.method === 'GET'   && action === 'autopilot') return await getAutopilot(req, res);
