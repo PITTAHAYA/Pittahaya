@@ -1,3 +1,4 @@
+import { LIVE } from '../live/bridge'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Client } from '../data/types'
@@ -126,8 +127,8 @@ function Palette() {
       { id: 'end', label: t.cmdEnd, hint: t.cmdEndHint, keywords: kw('cmdEnd', 'end card credits pittahaya outro tarjeta final creditos'), icon: '◆', run: () => set({ endCard: true }) },
       { id: 'reset', label: t.cmdReset, hint: `${t.cmdResetHint} · Shift+R`, keywords: kw('cmdReset', 'reset restore demo data fresh reiniciar restaurar datos'), icon: '⟲', run: resetDemoAll },
       { id: 'new', label: t.newClient, hint: 'N', keywords: 'new client create add nuevo cliente crear agregar alta', icon: '+', run: () => set({ modal: { kind: 'create' } }) },
-      { id: 'plus7', label: t.plus7, hint: t.simDate, keywords: '+7 dias days week semana avanzar tiempo time forward +7', icon: '»', run: () => advance(7) },
-      { id: 'plus1', label: t.plus1, hint: t.simDate, keywords: '+1 dia day manana tomorrow avanzar tiempo time +1', icon: '›', run: () => advance(1) },
+      ...(LIVE ? [] : [{ id: 'plus7', label: t.plus7, hint: t.simDate, keywords: '+7 dias days week semana avanzar tiempo time forward +7', icon: '»', run: () => advance(7) },
+      { id: 'plus1', label: t.plus1, hint: t.simDate, keywords: '+1 dia day manana tomorrow avanzar tiempo time +1', icon: '›', run: () => advance(1) }]),
       { id: 'csv', label: t.exportCsv, hint: 'CSV', keywords: 'export csv download excel exportar descargar', icon: '⇩', run: exportCsv },
       { id: 'help', label: t.help, hint: '?', keywords: 'help shortcuts keys atajos ayuda teclado', icon: '?', run: () => set({ modal: { kind: 'help' } }) },
     ],

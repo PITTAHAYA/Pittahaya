@@ -6,6 +6,7 @@ import type { Client } from '../data/types'
 import { useStore } from '../store/useStore'
 import { crm, LIVE, stageToCrm } from './bridge'
 
+const FROM_SERVER = /^(rn|rt|re|rf|nf|tm|tn|te|tc)-/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const fail = (e: unknown) => useStore.getState().toast('⚠ ' + (String((e as Error)?.message || e).slice(0, 90)), 'red')
 const ok = (t: string) => useStore.getState().toast(t, 'gold')
@@ -26,21 +27,22 @@ export function startSync() {
       if (p.stage !== c.stage) crm({ action: 'lead', id }, 'PATCH', { status: stageToCrm(c.stage) }).then(() => ok('✓ ' + c.first + ' → CRM')).catch(fail)
       if (c.notes.length > p.notes.length) {
         const known = new Set(p.notes.map((n) => n.id))
-        c.notes.filter((n) => !known.has(n.id)).forEach((n) => crm({ action: 'note', id }, 'POST', { content: n.text, author: 'Juan (PITTA)' }).catch(fail))
+        c.notes.filter((n) => !known.has(n.id) && !FROM_SERVER.test(n.id)).forEach((n) => crm({ action: 'note', id }, 'POST', { content: n.text, author: 'Juan (PITTA)' }).catch(fail))
       }
       if (c.tasks.length > p.tasks.length) {
         const known = new Set(p.tasks.map((t) => t.id))
-        c.tasks.filter((t) => !known.has(t.id)).forEach((t) => {
+        c.tasks.filter((t) => !known.has(t.id) && !FROM_SERVER.test(t.id)).forEach((t) => {
           const due = new Date(Date.now() + t.due * 864e5).toISOString().slice(0, 10)
           crm({ action: 'task', id }, 'POST', { title: t.title, due_date: due }).catch(fail)
         })
       }
-      if (c.timeline.length > p.timeline.length && c.timeline[0]?.kind && ['call', 'meeting'].includes(c.timeline[0].kind) && c.timeline[0].id !== p.timeline[0]?.id) {
+      if (c.timeline.length > p.timeline.length && c.timeline[0]?.kind && ['call', 'meeting'].includes(c.timeline[0].kind) && c.timeline[0].id !== p.timeline[0]?.id && !FROM_SERVER.test(c.timeline[0].id)) {
         crm({ action: 'note', id }, 'POST', { content: `${c.timeline[0].title}: ${c.timeline[0].detail}`, author: 'Juan (PITTA)' }).catch(fail)
       }
+      for (const t of c.tasks) { const o = p.tasks.find((x) => x.id === t.id); if (o && o.done !== t.done && /^rt-/.test(t.id)) crm({ action: 'task', id: t.id.slice(3) }, 'PATCH', { completed: t.done }).catch(fail) }
       if (c.emails.length > p.emails.length) {
         const m = c.emails[c.emails.length - 1]
-        if (m.from === 'us') crm({ action: 'send-email' }, 'POST', { id, subject: m.subject, body: m.body }).then((r) => ok(r.sent ? '✉ Enviado a ' + c.first : '✉ Guardado')).catch(fail)
+        if (m.from === 'us' && !FROM_SERVER.test(m.id)) crm({ action: 'send-email' }, 'POST', { id, subject: m.subject, body: m.body }).then((r) => ok(r.sent ? '✉ Enviado a ' + c.first : '✉ Guardado')).catch(fail)
       }
     }
     prev = next

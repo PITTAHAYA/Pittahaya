@@ -51,7 +51,11 @@ const hashN = (s: string) => { let h = 2166136261; for (const c of s) { h ^= c.c
 const daysSince = (iso?: string) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)) : 0)
 const monthOf = (iso: string) => { const d = new Date(iso), y = new Date().getFullYear(); if (d.getFullYear() < y) return 0; return d.getMonth() + (d.getDate() - 0.5) / 31 }
 
+/** Lead crudo del CRM por id (finanzas, teléfono, etc.). */
+export const liveLeads = new Map<string, Lead>()
+
 export function leadToClient(l: Lead, i: number): Client {
+  liveLeads.set(String(l.id), l)
   const h = hashN(String(l.id))
   const stage = TO_NEB[l.status] || 'lead'
   const geo = GEO[l.country] || GEO.ec
@@ -80,8 +84,21 @@ export function leadToClient(l: Lead, i: number): Client {
 }
 
 /** Carga los leads reales (los 64 más relevantes) como planetas. */
+/** Totales reales del negocio (todos los leads, no solo los planetas). */
+export const liveTotals = { wonMonth: 0, ytd: 0, collected: 0, won: 0, lost: 0, fresh: 0 }
+
 export async function loadLiveClients(): Promise<Client[]> {
   const { leads } = await crm({ action: 'leads', limit: '500', offset: '0', sort: 'created_at', order: 'desc' })
+  const now = new Date(), y = now.getFullYear(), mo = now.getMonth()
+  const t = { wonMonth: 0, ytd: 0, collected: 0, won: 0, lost: 0, fresh: 0 }
+  for (const l of leads as Lead[]) {
+    const d = new Date(l.updated_at || l.created_at), v = Number(l.deal_value) || 0
+    if (l.status === 'won') { t.won++; if (d.getFullYear() === y) { t.ytd += v; if (d.getMonth() === mo) t.wonMonth += v } }
+    if (l.status === 'lost') t.lost++
+    if (l.status === 'new') t.fresh++
+    t.collected += Number(l.amount_paid) || 0
+  }
+  Object.assign(liveTotals, t)
   const rank = (l: Lead) => (l.status === 'lost' ? 3 : l.status === 'won' ? 1 : 0)
   const list = (leads as Lead[]).filter((l) => l.status !== 'lost').sort((a, b) => rank(a) - rank(b) || (Number(b.deal_value) || 0) - (Number(a.deal_value) || 0)).slice(0, MAX_PLANETS - 2)
   return list.map(leadToClient)

@@ -1,3 +1,5 @@
+import { LIVE, liveLeads } from '../live/bridge'
+import { hydrateClient, openLiveFile, uploadLiveFiles } from '../live/hydrate'
 import { gsap } from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { AnimatePresence, motion } from 'framer-motion'
@@ -125,6 +127,7 @@ function PanelBody({ client: c }: { client: Client }) {
     }
   }, [])
 
+  useEffect(() => { if (LIVE) hydrateClient(c.id) }, [c.id])
   const stageIdx = STAGE_ORDER.indexOf(c.stage)
 
   return (
@@ -290,6 +293,61 @@ function Insight({ c }: { c: Client }) {
   )
 }
 
+
+/** Finanzas reales del cliente + lectura de PITTA (sin plantillas inventadas). */
+function LiveFinance({ c }: { c: Client }) {
+  const lang = useLang()
+  const es = lang === 'es'
+  const set = useStore((s) => s.set)
+  const toast = useStore((s) => s.toast)
+  const l = liveLeads.get(c.id) || {}
+  const value = Number(l.deal_value) || 0, paid = Number(l.amount_paid) || 0, due = Math.max(0, value - paid)
+  const cur = l.currency || (l.country === 'ca' ? 'CAD' : 'USD')
+  const reasons = healthReasons(c).map((r) => reasonText(r, lang))
+  const read = c.stage === 'won'
+    ? (due > 0 ? (es ? `Ganado. Faltan ${fmtMoney(due)} ${cur} por cobrar${l.payment_due ? ' (vence ' + l.payment_due + ')' : ''}.` : `Won. ${fmtMoney(due)} ${cur} still to collect.`) : (es ? 'Ganado y cobrado completo. Buen momento para pedir una referencia.' : 'Won and fully paid. Great moment to ask for a referral.'))
+    : reasons.length ? reasons.join(' · ') : (es ? `Sin alertas. Último contacto ${fmtDays(c.lastContactDays, lang)}.` : `No alerts. Last contact ${fmtDays(c.lastContactDays, lang)}.`)
+  const pay = async () => {
+    const v = prompt(es ? `¿Cuánto cobraste? (saldo ${fmtMoney(due)} ${cur})` : `Amount received? (balance ${fmtMoney(due)} ${cur})`, String(due || ''))
+    const n = Number(String(v || '').replace(/[^0-9.]/g, ''))
+    if (!n) return
+    const total = paid + n
+    try {
+      const { crm } = await import('../live/bridge')
+      await crm({ action: 'lead', id: c.id }, 'PATCH', { amount_paid: total, payment_status: total >= value && value > 0 ? 'paid' : 'partial' })
+      liveLeads.set(c.id, { ...l, amount_paid: total })
+      useStore.getState().addNote(c.id, (es ? 'Pago registrado: ' : 'Payment logged: ') + fmtMoney(n) + ' ' + cur)
+      toast((es ? '✓ Pago registrado · ' : '✓ Payment logged · ') + fmtMoney(n), 'gold')
+    } catch (e) { toast('⚠ ' + String((e as Error).message).slice(0, 80), 'red') }
+  }
+  const rows: [string, string, string?][] = [
+    [es ? 'Valor' : 'Value', value ? `${fmtMoney(value)} ${cur}` : '—'],
+    [es ? 'Cobrado' : 'Paid', `${fmtMoney(paid)} ${cur}`, 'gold'],
+    [es ? 'Saldo' : 'Balance', `${fmtMoney(due)} ${cur}`, due > 0 ? 'pink' : ''],
+    [es ? 'Estado de pago' : 'Payment', String(l.payment_status || '—')],
+  ]
+  return (
+    <div className="insight">
+      <div className="insight-glow" />
+      <div className="insight-head"><span className="spark">✦</span> PITTA</div>
+      <p className="insight-text">{read}</p>
+      <div className="stat-grid" style={{ marginTop: 12 }}>
+        {rows.map(([k, v, tone]) => (
+          <div key={k} className="stat"><div className="stat-k">{k}</div><div className={`stat-v ${tone === 'gold' ? 'gold' : ''}`} style={tone === 'pink' ? { color: '#FF4FA3' } : undefined}>{v}</div></div>
+        ))}
+      </div>
+      <div className="insight-actions" style={{ opacity: 1 }}>
+        <button className="btn-primary" data-magnetic onClick={() => { play('click'); set({ panelTab: 'emails', composeFor: c.id, composeRun: useStore.getState().composeRun + 1 }) }}>
+          <span className="spark">✦</span> {es ? 'Redactar seguimiento' : 'Draft follow-up'}
+        </button>
+        {due > 0 && c.stage === 'won' && <button className="btn-ghost" data-magnetic onClick={pay}>{es ? 'Registrar pago' : 'Log payment'}</button>}
+        <a className="btn-ghost" data-magnetic href={`/crm/invoice.html?id=${c.id}`} target="_blank" rel="noopener">{es ? 'Factura' : 'Invoice'}</a>
+        <a className="btn-ghost" data-magnetic href={`/crm/lead.html?id=${c.id}`} target="_blank" rel="noopener">{es ? 'Ficha completa' : 'Full file'}</a>
+      </div>
+    </div>
+  )
+}
+
 function Overview({ c }: { c: Client }) {
   const t = useT()
   const lang = useLang()
@@ -304,7 +362,7 @@ function Overview({ c }: { c: Client }) {
   return (
     <div className="overview">
       <HealthAlert c={c} />
-      <Insight c={c} />
+      {LIVE ? <LiveFinance c={c} /> : <Insight c={c} />}
       <div className="stat-grid">
         {stats.map(([k, v], i) => (
           <motion.div key={i} className="stat" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 + i * 0.06 }}>
@@ -669,8 +727,23 @@ const FILE_ICON: Record<string, string> = { pdf: 'PDF', fig: 'FIG', key: 'KEY', 
 function Files({ c }: { c: Client }) {
   const set = useStore((s) => s.set)
   const lang = useLang()
+  const toast = useStore((s) => s.toast)
+  const upload = async (fl: FileList | null) => {
+    if (!fl || !fl.length) return
+    try { await uploadLiveFiles(c.id, fl); toast((lang === 'es' ? '✓ Guardado en la bóveda · ' : '✓ Saved to vault · ') + fl.length, 'gold') }
+    catch (e) { toast('⚠ ' + String((e as Error).message).slice(0, 80), 'red') }
+  }
   return (
     <div className="files">
+      {LIVE && (
+        <label className="file" data-magnetic style={{ cursor: 'pointer' }}>
+          <input type="file" multiple hidden onChange={(e) => upload(e.target.files)} />
+          <div className="file-thumb" style={{ ['--h' as string]: c.hue }}><span>＋</span></div>
+          <div className="file-name">{lang === 'es' ? 'Subir archivo' : 'Upload file'}</div>
+          <div className="file-meta mono">PDF · DOC · IMG · 20 MB</div>
+        </label>
+      )}
+      {LIVE && !c.files.length && <div className="dim" style={{ gridColumn: '1/-1', fontSize: 12 }}>{lang === 'es' ? 'Sin archivos todavía. Contratos, facturas y propuestas viven aquí, privados.' : 'No files yet.'}</div>}
       {c.files.map((f, i) => (
         <motion.button
           key={f.id}
@@ -681,7 +754,8 @@ function Files({ c }: { c: Client }) {
           transition={{ delay: i * 0.06 }}
           onClick={() => {
             play('click')
-            set({ filePreview: { clientId: c.id, fileId: f.id } })
+            if (LIVE) openLiveFile(c.id, f.id)
+            else set({ filePreview: { clientId: c.id, fileId: f.id } })
           }}
         >
           <div className="file-thumb" style={{ ['--h' as string]: c.hue + i * 25 }}>

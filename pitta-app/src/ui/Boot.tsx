@@ -1,3 +1,5 @@
+import { needsAttention } from '../lib/metrics'
+import { LIVE, liveTotals } from '../live/bridge'
 import { gsap } from 'gsap'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -34,10 +36,21 @@ export function Boot({ ready }: { ready: boolean }) {
   const t = useT()
   const lang = useLang()
   // the greeting is a snapshot taken at boot, so closing a deal later never retypes it
+  const liveCount = useStore((s) => (LIVE ? s.clients.length : 0))
   const greeting = useMemo(() => {
-    const ready = useStore.getState().clients.filter(isReady).length
+    const cl = useStore.getState().clients
+    if (LIVE) {
+      const h = new Date().getHours(), es = lang === 'es'
+      const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
+      const fresh = liveTotals.fresh, cold = needsAttention(cl).length
+      const parts: string[] = []
+      if (fresh) parts.push(es ? `${fresh} ${fresh === 1 ? 'lead nuevo' : 'leads nuevos'}` : `${fresh} new ${fresh === 1 ? 'lead' : 'leads'}`)
+      if (cold) parts.push(es ? `${cold} ${cold === 1 ? 'cliente necesita' : 'clientes necesitan'} tu atención` : `${cold} ${cold === 1 ? 'client needs' : 'clients need'} you`)
+      return `${hi}, ${USER.first}. ` + (parts.length ? parts.join(' · ') + '.' : es ? 'Todo en orden. Yo vigilo.' : 'All clear. I\'m watching.')
+    }
+    const ready = cl.filter(isReady).length
     return tr(lang).greeting(USER.first, ready)
-  }, [bootRun, lang])
+  }, [bootRun, lang, liveCount])
   const { shown, done } = useTypewriter(greeting, { cps: 34, run: `${bootRun}-${line}`, enabled: line })
 
   useEffect(() => {

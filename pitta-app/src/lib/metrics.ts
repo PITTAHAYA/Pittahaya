@@ -1,3 +1,4 @@
+import { LIVE, liveTotals } from '../live/bridge'
 import type { Client } from '../data/types'
 import { OPEN_STAGES } from '../data/types'
 import { ARCHIVED_LOSSES, ARCHIVED_REVENUE, ARCHIVED_WINS, NOW_MONTH, stageAt, valueAt } from '../data/clients'
@@ -22,6 +23,7 @@ export function pipelineValue(clients: Client[], month: number | null = null) {
 }
 
 export function revenueForMonth(clients: Client[], month: number) {
+  if (LIVE) return Math.floor(month) === Math.floor(NOW_MONTH) ? liveTotals.wonMonth : 0
   const m = Math.floor(month)
   const archived = (ARCHIVED_REVENUE[m] ?? 0) * (month === m ? 1 : 1)
   const won = clients.filter((c) => c.wonMonth !== undefined && Math.floor(c.wonMonth) === m && c.wonMonth <= Math.max(month, NOW_MONTH) && (c.stage === 'won' || c.wonMonth > NOW_MONTH))
@@ -30,6 +32,7 @@ export function revenueForMonth(clients: Client[], month: number) {
 
 /** Revenue booked up to `month` within that month (rolls smoothly while scrubbing). */
 export function revenueRolling(clients: Client[], month: number) {
+  if (LIVE) return revenueForMonth(clients, month)
   const m = Math.floor(month)
   const frac = month - m
   const archived = (ARCHIVED_REVENUE[m] ?? 0) * Math.min(1, frac * 1.15 + (m < Math.floor(NOW_MONTH) ? 0 : 0))
@@ -38,12 +41,14 @@ export function revenueRolling(clients: Client[], month: number) {
 }
 
 export function revenueYTD(clients: Client[], month: number) {
+  if (LIVE) return liveTotals.ytd
   let s = 0
   for (let m = 0; m < Math.floor(month); m++) s += revenueForMonth(clients, m)
   return s + revenueRolling(clients, month)
 }
 
 export function winRate(clients: Client[]) {
+  if (LIVE) { const n = liveTotals.won + liveTotals.lost; return n ? (liveTotals.won / n) * 100 : 0 }
   const w = ARCHIVED_WINS + clients.filter((c) => c.stage === 'won').length
   const l = ARCHIVED_LOSSES + clients.filter((c) => c.stage === 'lost').length
   return (w / (w + l)) * 100

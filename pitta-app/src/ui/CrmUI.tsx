@@ -1,3 +1,4 @@
+import { LIVE } from '../live/bridge'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { generateClients, NOW_MONTH } from '../data/clients'
@@ -166,19 +167,20 @@ export function SimClock() {
   return (
     <div className={`sim-clock ${simDays ? 'moved' : ''}`} data-testid="sim-clock">
       <div className="sim-date">
-        <span className="sim-cap">{t.simDate}</span>
+        <span className="sim-cap">{LIVE ? (lang === 'es' ? 'HOY' : 'TODAY') : t.simDate}</span>
         <motion.span key={date} className="mono" initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
           {date}
           {simDays > 0 && <em> +{simDays}d</em>}
         </motion.span>
       </div>
-      <button data-magnetic onClick={() => advance(1)} title="]">{t.plus1}</button>
-      <button data-magnetic onClick={() => advance(7)} title="Shift+]">{t.plus7}</button>
+      {!LIVE && <button data-magnetic onClick={() => advance(1)} title="]">{t.plus1}</button>}
+      {!LIVE && <button data-magnetic onClick={() => advance(7)} title="Shift+]">{t.plus7}</button>}
     </div>
   )
 }
 
 export function advance(n: number) {
+  if (LIVE) return
   const s = getState()
   s.advanceDays(n)
   play('whooshSoft', { rate: 1.5, volume: 0.3 })

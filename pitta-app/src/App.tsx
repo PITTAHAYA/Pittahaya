@@ -130,7 +130,7 @@ export default function App() {
         <HUD />
         <PowerSwitch />
       </ErrorBoundary>
-      <TimeMachine />
+      {!LIVE && <TimeMachine />}
       <Tooltip />
       <ErrorBoundary name="panel">
         <ClientPanel />
