@@ -7,6 +7,7 @@ import { AgendaView, MailView, PittaView } from './Views'
 import { Client360 } from './Client360'
 import { ClientsView } from './Clients'
 import { FinanceView } from './Finance'
+import { AutomationsView } from './Automations'
 import { loadAll, useP, type View } from './data'
 import { TodayView } from './Today'
 import { useStore } from '../store/useStore'
@@ -18,6 +19,7 @@ export const PZ_NAV: { id: View; label: string; key: string }[] = [
   { id: 'mail', label: 'Correos', key: '4' },
   { id: 'finance', label: 'Finanzas', key: '5' },
   { id: 'pitta', label: 'PITTA', key: '6' },
+  { id: 'auto', label: 'Automático', key: '7' },
 ]
 
 export function PittaLayer() {
@@ -45,6 +47,7 @@ export function PittaLayer() {
           {view === 'mail' && <MailView />}
           {view === 'finance' && <FinanceView />}
           {view === 'pitta' && <PittaView />}
+          {view === 'auto' && <AutomationsView />}
         </main>
       )}
       {view === 'world' && uview === 'focus' && <TodayView />}

@@ -44,7 +44,7 @@ export async function api(params: Record<string, string>, method = 'GET', body?:
 }
 
 /* ------------------------------------------------------------------ store */
-export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
+export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta' | 'auto'
 type S = {
   view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
   loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null

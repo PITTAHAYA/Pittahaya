@@ -342,7 +342,8 @@ async function addTask(req, res, leadId) {
   let google = null;
   const gcal = require('../lib/gcal.js');
   const startMs = /^📅/.test(title) && due_date ? gcal.titleInstant(title, due_date) : null;
-  if (startMs) {
+  let sync = true; try { const { data: a } = await supabase.from('crm_settings').select('value').eq('key', 'automations').maybeSingle(); sync = !(a && a.value && a.value.gcalSync === false); } catch {}
+  if (startMs && sync) {
     try {
       const { data: lead } = await supabase.from('leads').select('name,company,email,phone').eq('id', leadId).maybeSingle();
       google = await gcal.createEvent(supabase, { summary: `Pittahaya · ${(lead && lead.name) || 'Cliente'}${lead && lead.company && lead.company !== '—' ? ' (' + lead.company + ')' : ''}`,
@@ -1753,6 +1754,33 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
     if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
+    // Automatizaciones: un solo lugar con interruptores (cada cron/acción lee su clave antes de actuar).
+    if (action === 'automations') {
+      if (req.crmRole !== 'admin') return res.status(403).json({ error: 'Solo Juan' });
+      const get = async (k, d) => { const { data } = await supabase.from('crm_settings').select('value').eq('key', k).maybeSingle(); return (data && data.value) || d; };
+      const put = (k, v) => supabase.from('crm_settings').upsert({ key: k, value: v, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+      const AUTO_DEF = { newLead: true, brief: true, briefHour: 8, gcalSync: true };
+      const BOOK_DEF = { enabled: true, days: [1, 2, 3, 4, 5], start: '09:00', end: '17:00', slot: 30, noticeH: 12, horizonD: 21 };
+      if (req.method === 'POST') {
+        const b = req.body || {};
+        if (b.auto) { const cur = { ...AUTO_DEF, ...(await get('automations', {})) }; for (const k of ['newLead', 'brief', 'gcalSync']) if (typeof b.auto[k] === 'boolean') cur[k] = b.auto[k]; if (Number.isInteger(b.auto.briefHour) && b.auto.briefHour >= 5 && b.auto.briefHour <= 12) cur.briefHour = b.auto.briefHour; await put('automations', cur); }
+        if (typeof b.autopilot === 'boolean') await put('autopilot', { enabled: b.autopilot });
+        if (b.booking) {
+          const cur = { ...BOOK_DEF, ...(await get('booking', {})) }, x = b.booking, HM = /^([01]\d|2[0-3]):[0-5]\d$/;
+          if (typeof x.enabled === 'boolean') cur.enabled = x.enabled;
+          if (Array.isArray(x.days)) cur.days = [...new Set(x.days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort();
+          if (HM.test(x.start || '')) cur.start = x.start;
+          if (HM.test(x.end || '')) cur.end = x.end;
+          if (cur.start >= cur.end) return res.status(400).json({ error: 'La hora de cierre debe ser después de la de apertura.' });
+          if ([15, 30, 45, 60].includes(x.slot)) cur.slot = x.slot;
+          if (Number.isInteger(x.noticeH) && x.noticeH >= 0 && x.noticeH <= 72) cur.noticeH = x.noticeH;
+          if (Number.isInteger(x.horizonD) && x.horizonD >= 3 && x.horizonD <= 60) cur.horizonD = x.horizonD;
+          await put('booking', cur);
+        }
+      }
+      const pilot = await get('autopilot', { enabled: true }), pitta = await get('pitta:enabled', { on: false });
+      return res.status(200).json({ auto: { ...AUTO_DEF, ...(await get('automations', {})) }, autopilot: pilot.enabled !== false, booking: { ...BOOK_DEF, ...(await get('booking', {})) }, ai: !!pitta.on, telegram: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID), businessTz: 'America/Vancouver' });
+    }
     // Datos financieros que el CRM no tiene en tablas: saldo de caja y clientes con pago mensual (MRR).
     if (action === 'pitta-finance') {
       if (req.crmRole !== 'admin') return res.status(403).json({ error: 'Solo Juan' });

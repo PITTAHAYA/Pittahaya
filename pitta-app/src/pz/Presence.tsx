@@ -20,7 +20,7 @@ export function PittaPresence() {
   // El contador no usa PITTA: tiene su portal de solo lectura.
   useEffect(() => { api({ action: 'whoami' }).then((me) => { if (me?.role === 'accountant') location.replace('/crm/contador.html') }).catch(() => {}) }, [])
   useEffect(() => { loadGcal(); const t = setInterval(loadGcal, 300e3); return () => clearInterval(t) }, [])
-  useEffect(() => { loadInbox(); const v = new URLSearchParams(location.search).get('view'); if (v && ['mail', 'clients', 'agenda', 'finance', 'pitta'].includes(v)) useP.setState({ view: v as any }); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
+  useEffect(() => { loadInbox(); const v = new URLSearchParams(location.search).get('view'); if (v && ['mail', 'clients', 'agenda', 'finance', 'pitta', 'auto'].includes(v)) useP.setState({ view: v as any }); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
   const es = lang === 'es'
   const h = guayaquilHour()
   const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')

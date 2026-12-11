@@ -23,12 +23,13 @@ module.exports = async function handler(req, res) {
 
   if (!(await pittaEnabled())) return res.status(200).json({ ok: true, skipped: "pitta_off" });
   const state = await getSetting("pitta:state", {});
+  const auto = { newLead: true, brief: true, briefHour: 8, ...(await getSetting("automations", {})) };
   const now = new Date();
   const out = { newLeads: 0, brief: false };
 
   // 1) Leads nuevos desde la última revisión
   const since = state.lastCheck || new Date(now - 15 * 60000).toISOString();
-  try {
+  if (auto.newLead) try {
     const fresh = await sb(`leads?select=id,name,company,service,country,created_at&created_at=gt.${encodeURIComponent(since)}&order=created_at.asc&limit=5`) || [];
     for (const l of fresh) {
       const r = await runPitta(
@@ -41,9 +42,10 @@ module.exports = async function handler(req, res) {
   } catch (e) { console.error("pitta_watch_leads", e.message); }
 
   // 2) Informe de la mañana (una vez al día, desde las 8:00 de Ecuador)
-  const ecHour = Number(now.toLocaleString("en-US", { timeZone: "America/Guayaquil", hour: "numeric", hour12: false }));
-  const ecDay = now.toLocaleDateString("en-CA", { timeZone: "America/Guayaquil" });
-  if (ecHour >= 8 && state.lastBrief !== ecDay) {
+  // Hora del negocio: Vancouver, UTC−7 fijo (B.C. ya no cambia la hora).
+  const { wall } = require("../lib/gcal.js"), w = wall(now.getTime());
+  const ecHour = Number(w.hm.slice(0, 2)), ecDay = w.date;
+  if (auto.brief && ecHour >= auto.briefHour && state.lastBrief !== ecDay) {
     try {
       const r = await runPitta("Give me my morning briefing: call business_overview, then tell me who is waiting for a reply, meetings today, who is going silent (names and days), money owed, and the one thing I should do first. Warm greeting, max 120 words.", { lang: "es", channel: "telegram" });
       r.text = "☀️ " + r.text;

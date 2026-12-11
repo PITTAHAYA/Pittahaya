@@ -46,6 +46,7 @@ async function cfg() { try { const r = await sb("crm_settings?select=value&key=e
 /** Lista de inicios libres (ISO UTC). El navegador los agrupa por día en la hora local del visitante. */
 async function freeSlots() {
   const c = await cfg(), now = Date.now();
+  if (c.enabled === false) return { businessTz: gcal.TZ, minutes: c.slot, slots: [], closed: true };
   const from = new Date(now).toISOString(), to = new Date(now + (c.horizonD + 1) * 864e5).toISOString();
   const busy = [];
   try { (await gcal.busy(supa, from, to)).forEach((b) => busy.push([Date.parse(b.start), Date.parse(b.end)])); } catch (e) { console.error("booking_busy", e.message); }
@@ -71,6 +72,7 @@ async function book(req, res) {
   const b = req.body || {};
   if (b.website) return res.status(200).json({ ok: true }); // honeypot
   if (bookLimit(ipOf(req))) return res.status(429).json({ error: "Demasiados intentos. Intenta en una hora." });
+  if ((await cfg()).enabled === false) return res.status(409).json({ error: "Las reservas están pausadas por ahora." });
   const name = String(b.name || "").trim().slice(0, 100), email = String(b.email || "").trim().toLowerCase().slice(0, 160);
   const phone = String(b.phone || "").replace(/[^\d+ ()-]/g, "").slice(0, 30), company = String(b.company || "").trim().slice(0, 120), msg = String(b.message || "").trim().slice(0, 1000);
   const startMs = Date.parse(String(b.start || "")), clientTz = /^[A-Za-z_]+\/[A-Za-z_\/-]+$/.test(String(b.tz || "")) ? String(b.tz) : null;

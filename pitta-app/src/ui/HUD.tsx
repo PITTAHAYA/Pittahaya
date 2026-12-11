@@ -76,8 +76,8 @@ function ModeSwitch() {
           <span className="mode-label">{n.label}</span>
         </button>
       ))}
-      {/* Puente temporal: herramientas que PITTA aún no reemplaza (autopiloto, reportes fiscales por período, CSV). */}
-      {LIVE && <a className="mode-btn" href="/crm/index.html?classic=1" title="Autopiloto, reportes fiscales, exportar CSV"><span className="mode-label">Avanzado</span></a>}
+      {/* Puente temporal: facturas y exportación aún viven en el CRM clásico. */}
+      {LIVE && <a className="mode-btn" href="/crm/index.html?classic=1" title="CRM clásico: facturas y exportar"><span className="mode-label">Avanzado</span></a>}
     </div>
   )
 }
