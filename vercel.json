@@ -18,6 +18,10 @@
   ],
   "rewrites": [
     {
+      "source": "/reservar",
+      "destination": "/reservar.html"
+    },
+    {
       "source": "/jfm/",
       "destination": "https://jfm-seven.vercel.app/"
     },

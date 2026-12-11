@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead } from './data'
+import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead , loadGcal, leadForEvent, connectGmail, toast, BOOKING_URL } from './data'
 import { LeadRow } from './LeadRow'
 import { InboxCard } from './Inbox'
 
 /* ------------------------------------------------------------------ AGENDA */
 export function AgendaView() {
-  const meetings = useP((s) => s.meetings), leads = useP((s) => s.leads)
+  const meetings = useP((s) => s.meetings), leads = useP((s) => s.leads), gcal = useP((s) => s.gcal)
+  useEffect(() => { loadGcal() }, [])
   const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10) })
   const [f, setF] = useState({ id: '', what: 'Reunión', date: days[1], time: '10:00' })
   const open = leads.filter((l) => l.status !== 'lost')
@@ -13,14 +14,22 @@ export function AgendaView() {
   return (
     <div className="pz-wrap">
       <div className="pz-pagehead"><div><div className="pz-cap">Agenda</div><h1 className="serif">Próximas dos semanas</h1></div>
-        <a className="pz-btn" href="/crm/#agenda" target="_blank" rel="noopener">Conectar a Google Calendar</a></div>
+        {/* Estado real de la conexión con Google + enlace público para que los clientes reserven solos. */}
+        <div className="pz-inline">
+          {gcal.state === 'ok' && <span className="pz-dim">Sincronizado con Google Calendar</span>}
+          {(gcal.state === 'off' || gcal.state === 'reconnect') && <button className="pz-btn" onClick={connectGmail}>{gcal.state === 'reconnect' ? 'Dar permiso de calendario' : 'Conectar Google Calendar'}</button>}
+          <button className="pz-btn gold" onClick={() => { navigator.clipboard?.writeText(BOOKING_URL); toast('Enlace de reservas copiado') }}>Copiar enlace de reservas</button>
+          <a className="pz-btn" href={BOOKING_URL} target="_blank" rel="noopener">Ver página</a>
+        </div></div>
       <div className="pz-cal">
         {days.map((d, i) => {
           const list = meetings.filter((m) => m.due_date === d), dt = new Date(d + 'T12:00')
+          const gl = gcal.events.filter((e) => e.date === d)
           return (
             <div key={d} className={`pz-day ${i === 0 ? 'today' : ''} ${dt.getDay() % 6 === 0 ? 'weekend' : ''}`}>
               <div className="pz-dayhead"><span>{dt.toLocaleDateString('es', { weekday: 'short' })}</span><b>{dt.getDate()}</b></div>
               {list.map((m) => <button key={m.id} className="pz-event" onClick={() => openClient(m.lead_id)}><b>{m.title.replace(/^📅\s*/, '')}</b><small>{m.lead?.name}</small></button>)}
+              {gl.map((e) => { const l = leadForEvent(e); return <a key={e.id} className="pz-event g" href={l ? undefined : e.link} target="_blank" rel="noopener" onClick={(ev) => { if (l) { ev.preventDefault(); openClient(l.id) } }}><b>{e.time ? e.time + ' · ' : ''}{e.title}</b><small>{l ? l.name : 'Google Calendar'}</small></a> })}
             </div>
           )
         })}

@@ -338,7 +338,18 @@ async function addTask(req, res, leadId) {
   if (!title) return res.status(400).json({ error: 'La tarea necesita un título' });
   const { data, error } = await supabase.from('lead_tasks').insert({ lead_id: leadId, title, due_date }).select().single();
   if (error) return res.status(500).json({ error: error.message });
-  return res.status(201).json({ task: data });
+  // Reunión con hora → también en el Google Calendar de Juan (sin invitar al cliente: eso requiere su aprobación).
+  let google = null;
+  const tm = /^📅/.test(title) && due_date && /·\s*(\d{1,2}):(\d{2})/.exec(title);
+  if (tm) {
+    try {
+      const { data: lead } = await supabase.from('leads').select('name,company,email,phone').eq('id', leadId).maybeSingle();
+      google = await require('../lib/gcal.js').createEvent(supabase, { summary: `Pittahaya · ${(lead && lead.name) || 'Cliente'}${lead && lead.company && lead.company !== '—' ? ' (' + lead.company + ')' : ''}`,
+        description: [title.replace(/^📅\s*/, ''), lead && lead.phone && 'Tel: ' + lead.phone, lead && lead.email && 'Email: ' + lead.email, 'https://www.pittahaya.com/crm/pitta/'].filter(Boolean).join('\n'),
+        date: String(due_date).slice(0, 10), time: tm[1].padStart(2, '0') + ':' + tm[2], minutes: 60, taskId: data.id });
+    } catch (e) { console.error('gcal_create', e.message); }
+  }
+  return res.status(201).json({ task: data, google: google ? { link: google.link, meet: google.meet } : null });
 }
 
 async function updateTask(req, res, taskId) {
@@ -1753,6 +1764,7 @@ module.exports = async function handler(req, res) {
         if (isUuid(b.lead_id)) await supabase.from('lead_notes').insert({ lead_id: b.lead_id, author: 'PITTA', content: `✉️ Correo enviado (Gmail)\nAsunto: Re: ${sanitize(r.subject, 200)}\n\n${body.slice(0, 6000)}` });
         return res.status(200).json({ ok: true });
       }
+      if (req.method === 'GET'  && action === 'gmail-calendar') { try { return res.status(200).json(await require('../lib/gcal.js').upcoming(supabase)); } catch (e) { console.error('gcal_list', e.message); return res.status(200).json({ connected: true, error: 'No pude leer tu calendario', events: [] }); } }
       if (req.method === 'POST' && action === 'gmail-disconnect') { await gm.setCfg(supabase, null); return res.status(200).json({ ok: true }); }
     }
     if (req.method === 'POST' && action === 'pitta-approve') return await postPittaApprove(req, res);

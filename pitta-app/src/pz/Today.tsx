@@ -14,7 +14,8 @@ const LIMIT = FORGET_LIMIT
 
 export function TodayView() {
   const lang = useStore((s) => s.lang); const es = lang !== 'en'
-  const { leads, meetings } = useP()
+  const { leads, meetings, gcal } = useP()
+  const gToday = gcal.events.filter((e) => daysUntil(e.date) <= 0 && daysUntil(e.date) >= 0)
   const today = meetings.filter((m) => daysUntil(m.due_date) <= 0).sort((a, b) => a.title.localeCompare(b.title))
   const tomorrow = meetings.filter((m) => daysUntil(m.due_date) === 1)
 
@@ -52,7 +53,8 @@ export function TodayView() {
           <div className="pz-cap">{es ? 'Lo primero' : 'First'}</div>
           {top ? <FocusItem x={top} es={es} big /> : <div className="pz-empty">{es ? 'Ningún cliente te espera. Buen momento para prospectar.' : 'No one is waiting on you.'}</div>}
           <div className="pz-cap" style={{ marginTop: 22 }}>{es ? 'Agenda de hoy' : "Today's agenda"}</div>
-          {!today.length && <div className="pz-empty">{es ? 'Sin reuniones hoy.' : 'No meetings today.'}{tomorrow.length ? (es ? ` Mañana: ${tomorrow.length}.` : ` Tomorrow: ${tomorrow.length}.`) : ''}</div>}
+          {gToday.map((e) => <a key={e.id} className="pz-titem" href={e.meet || e.link} target="_blank" rel="noopener"><span className="pz-when">{e.time || (es ? 'Todo el día' : 'All day')}</span><span className="pz-grow"><b>{e.title}</b><small>{e.meet ? 'Google Meet' : 'Google Calendar'}</small></span></a>)}
+          {!today.length && !gToday.length && <div className="pz-empty">{es ? 'Sin reuniones hoy.' : 'No meetings today.'}{tomorrow.length ? (es ? ` Mañana: ${tomorrow.length}.` : ` Tomorrow: ${tomorrow.length}.`) : ''}</div>}
           {today.map((m) => (
             <div key={m.id} className="pz-titem">
               <span className="pz-when">{(m.title.match(/(\d{1,2}:\d{2})/) || [])[1] || (es ? 'Hoy' : 'Today')}</span>

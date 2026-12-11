@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { T } from '../design-tokens'
 import { useStore } from '../store/useStore'
-import { api, approve, askPitta, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP } from './data'
+import { api, approve, askPitta, loadGcal, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP } from './data'
 
 export function PittaPresence() {
   const booting = useStore((s) => s.booting)
@@ -19,6 +19,7 @@ export function PittaPresence() {
   // La bandeja se lee al arrancar para que el briefing cuente respuestas reales; el aviso de conexión vuelve de Google.
   // El contador no usa PITTA: tiene su portal de solo lectura.
   useEffect(() => { api({ action: 'whoami' }).then((me) => { if (me?.role === 'accountant') location.replace('/crm/contador.html') }).catch(() => {}) }, [])
+  useEffect(() => { loadGcal(); const t = setInterval(loadGcal, 300e3); return () => clearInterval(t) }, [])
   useEffect(() => { loadInbox(); const v = new URLSearchParams(location.search).get('view'); if (v && ['mail', 'clients', 'agenda', 'finance', 'pitta'].includes(v)) useP.setState({ view: v as any }); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
   const es = lang === 'es'
   const h = guayaquilHour()

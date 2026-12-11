@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reserva una reunión · Pittahaya</title>
+<meta name="description" content="Elige un horario libre y reserva una reunión de 30 minutos con Pittahaya.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/assets/favicon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/reservar.css">
+</head>
+<body>
+<main class="bk">
+  <header class="bk-head">
+    <a href="/" class="bk-logo"><img src="/assets/pitahaya-logo.png" alt="" width="28" height="28"> Pittahaya</a>
+    <h1>Reserva 30 minutos</h1>
+    <p>Elige un horario libre (hora de Ecuador). Recibirás la invitación con el enlace de la llamada.</p>
+  </header>
+
+  <section id="step1" class="bk-card">
+    <div class="bk-cap">1 · Día</div>
+    <div id="days" class="bk-days" role="listbox" aria-label="Días disponibles"><span class="bk-dim">Cargando horarios…</span></div>
+    <div class="bk-cap">2 · Hora <span id="tzNote" class="bk-dim"></span></div>
+    <div id="slots" class="bk-slots" role="listbox" aria-label="Horas disponibles"></div>
+  </section>
+
+  <form id="step2" class="bk-card" hidden novalidate>
+    <div class="bk-cap">3 · Tus datos · <b id="chosen"></b> <button type="button" id="change" class="bk-link">cambiar</button></div>
+    <input name="name" placeholder="Nombre *" autocomplete="name" required maxlength="100">
+    <input name="email" type="email" placeholder="Correo *" autocomplete="email" required maxlength="160">
+    <div class="bk-row"><input name="phone" placeholder="WhatsApp" autocomplete="tel" maxlength="30"><input name="company" placeholder="Empresa" autocomplete="organization" maxlength="120"></div>
+    <textarea name="message" rows="3" placeholder="¿De qué quieres hablar?" maxlength="1000"></textarea>
+    <input name="website" class="bk-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="bk-btn" id="send">Confirmar reunión</button>
+    <p id="err" class="bk-err" role="alert"></p>
+  </form>
+
+  <section id="done" class="bk-card bk-done" hidden>
+    <div class="bk-check">✓</div>
+    <h2>¡Listo!</h2>
+    <p id="doneText"></p>
+  </section>
+</main>
+<script src="/reservar.js" defer></script>
+</body>
+</html>

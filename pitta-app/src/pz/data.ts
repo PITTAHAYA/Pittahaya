@@ -46,9 +46,9 @@ export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
 type S = {
   view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
   loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null
-  chat: Msg[]; inbox: Inbox; compose: { id: string; intent: string } | null; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
+  chat: Msg[]; inbox: Inbox; gcal: GCal; compose: { id: string; intent: string } | null; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
 }
-export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], inbox: { state: 'idle', messages: [] }, compose: null, mood: 'idle', toasts: [], search: false }))
+export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], inbox: { state: 'idle', messages: [] }, gcal: { state: 'idle', events: [] }, compose: null, mood: 'idle', toasts: [], search: false }))
 const set = useP.setState
 let tid = 0
 export function toast(text: string, tone: 'ok' | 'err' = 'ok') {
@@ -93,7 +93,7 @@ export const addNote = (id: string, content: string) => act(() => api({ action: 
 export const addTask = (id: string, title: string, due_date: string) => act(() => api({ action: 'task', id }, 'POST', { title, due_date }), '✓ Tarea creada')
 export const toggleTask = (taskId: string, completed: boolean) => act(() => api({ action: 'task', id: taskId }, 'PATCH', { completed }), completed ? '✓ Hecha' : 'Reabierta')
 export const scheduleMeeting = (id: string, what: string, date: string, time: string) =>
-  act(() => api({ action: 'task', id }, 'POST', { title: `📅 ${what}${time ? ' · ' + time : ''}`, due_date: date }), '📅 Agendada · ya está en tu mundo')
+  act(() => api({ action: 'task', id }, 'POST', { title: `📅 ${what}${time ? ' · ' + time : ''}`, due_date: date }), useP.getState().gcal.state === 'ok' ? '📅 Agendada · también en tu Google Calendar' : '📅 Agendada · ya está en tu mundo')
 export const sendEmail = (id: string, subject: string, body: string) => act(() => api({ action: 'send-email' }, 'POST', { id, subject, body }), '✉ Correo enviado')
 export const logPayment = (l: Lead, amount: number) => {
   const total = (Number(l.amount_paid) || 0) + amount, value = Number(l.deal_value) || 0
@@ -230,3 +230,16 @@ export async function replyMail(m: Mail, body: string) {
   toast('Respuesta enviada desde tu Gmail')
   set((s) => ({ inbox: { ...s.inbox, messages: s.inbox.messages.map((x) => (x.id === m.id ? { ...x, unread: false, replied: true } as Mail : x)) } }))
 }
+
+/* ------------------------------------------------------------------ Google Calendar (módulo 5) */
+export type GEvent = { id: string; title: string; date: string; time: string | null; link: string; meet: string | null; attendees: string[] }
+export type GCal = { state: 'idle' | 'off' | 'reconnect' | 'ok' | 'error'; events: GEvent[] }
+export async function loadGcal() {
+  try {
+    const r = await api({ action: 'gmail-calendar' })
+    set({ gcal: !r.connected ? { state: 'off', events: [] } : r.needsReconnect ? { state: 'reconnect', events: [] } : { state: r.error ? 'error' : 'ok', events: r.events || [] } })
+  } catch { set({ gcal: { state: 'off', events: [] } }) }
+}
+/** Cliente al que pertenece un evento de Google (por correo de un invitado). */
+export const leadForEvent = (e: GEvent) => useP.getState().leads.find((l) => l.email && e.attendees.includes(String(l.email).toLowerCase())) || null
+export const BOOKING_URL = 'https://www.pittahaya.com/reservar'
