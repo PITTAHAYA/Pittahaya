@@ -251,3 +251,14 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 
 .pz-titem .pz-grow { text-align: left; } .pz-titem b { font-weight: 500; font-size: 13.5px; }
 .app.live .pz-presence { z-index: 36; }
 @media (max-width: 1100px) { .pz-today-grid { grid-template-columns: 1fr; } .pz-today { inset: 5rem 1rem 9rem; } }
+
+/* ---------- Ficha: pestañas con scroll horizontal, resumen IA y timeline (tokens NEBULA) */
+.pz-tabs { overflow-x: auto; scrollbar-width: none; flex-wrap: nowrap; } .pz-tabs button { white-space: nowrap; }
+.pz-ai { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); color: var(--cream); white-space: pre-wrap; }
+.pz-timeline { position: relative; padding-left: 4px; }
+.pz-tl { position: relative; display: flex; gap: 12px; align-items: baseline; padding: 9px 0 9px 18px; border-left: 1px solid var(--line); font-size: 13px; }
+.pz-tl i { position: absolute; left: -4px; top: 14px; width: 7px; height: 7px; border-radius: 99px; background: var(--pink); box-shadow: 0 0 10px var(--pink); }
+.pz-tl small { color: var(--dim); font: 500 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+
+/* Secciones bajo la barra superior para poder navegar sin cerrar. */
+.pz-layer .pz-veil { top: 4.9rem; mask-image: linear-gradient(to bottom, transparent, #000 40px); }

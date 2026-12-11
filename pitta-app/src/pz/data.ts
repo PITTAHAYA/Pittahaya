@@ -76,7 +76,7 @@ export async function loadAll() {
 }
 
 export async function openClient(id: string, quiet = false) {
-  if (!quiet) set({ selected: id, detail: null })
+  if (!quiet) { set({ selected: id, detail: null }); flyTo(id) }
   try {
     const [d, f, i] = await Promise.all([api({ action: 'lead', id }), api({ action: 'files', lead_id: id }).catch(() => ({ files: [] })), api({ action: 'invoices', lead_id: id }).catch(() => ({ invoices: [] }))])
     if (useP.getState().selected === id) set({ detail: { lead: d.lead, notes: d.notes || [], tasks: d.tasks || [], files: f.files || [], invoices: i.invoices || [] } })
@@ -133,9 +133,11 @@ export const daysUntil = (d?: string | null) => (d ? Math.round((new Date(d + 'T
 export const balance = (l: Lead) => Math.max(0, (Number(l.deal_value) || 0) - (Number(l.amount_paid) || 0))
 export const isOpen = (l: Lead) => !['won', 'lost'].includes(l.status)
 /** Salud: días sin movimiento según la etapa. */
+/** Regla anti-olvido única (Hoy, salud del anillo y ficha): días tolerados sin contacto por etapa. */
+export const FORGET_LIMIT: Record<string, number> = { new: 1, contacted: 4, qualified: 5, proposal_sent: 5 }
 export function health(l: Lead): 'ok' | 'cool' | 'risk' {
   if (!isOpen(l)) return 'ok'
-  const d = daysSince(l.updated_at || l.created_at), lim = l.status === 'new' ? 1 : l.status === 'proposal_sent' ? 5 : 7
+  const d = daysSince(l.updated_at || l.created_at), lim = FORGET_LIMIT[l.status] ?? 7
   return d > lim * 2 ? 'risk' : d > lim ? 'cool' : 'ok'
 }
 export const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
@@ -193,3 +195,17 @@ export function listen(lang: 'es' | 'en', onText: (t: string) => void, onEnd?: (
 }
 /** Hora en Guayaquil (Juan trabaja en hora de Ecuador aunque viaje). */
 export const guayaquilHour = () => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Guayaquil' }).format(new Date()))
+
+/** Zoom de cámara al planeta del cliente (solo en la galaxia y si el planeta existe). */
+function flyTo(id: string) {
+  Promise.all([import('../store/useStore'), import('../lib/director')]).then(([st, dr]) => {
+    const i = st.clientIndex(id)
+    // Un solo panel: la ficha completa reemplaza al panel rápido de NEBULA; la cámara se queda en el planeta.
+    if (st.useStore.getState().selectedId) st.useStore.setState({ selectedId: null })
+    if (i >= 0 && st.useStore.getState().view === 'galaxy') setTimeout(() => dr.director.flyToPlanet(i, 1.2), 30)
+  })
+}
+export function closeClient() {
+  set({ selected: null, detail: null })
+  Promise.all([import('../store/useStore'), import('../lib/director')]).then(([st, dr]) => { if (st.useStore.getState().view === 'galaxy' && !st.useStore.getState().selectedId) dr.director.home(1.4) })
+}

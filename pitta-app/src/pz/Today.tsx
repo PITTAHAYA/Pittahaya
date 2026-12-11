@@ -5,12 +5,12 @@
  */
 import { useMemo } from 'react'
 import { useStore } from '../store/useStore'
-import { askPitta, balance, cur, daysSince, daysUntil, flag, health, initials, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
+import { FORGET_LIMIT, askPitta, balance, cur, daysSince, daysUntil, flag, health, initials, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
 
 type Item = { id: string; l: Lead; score: number; why: string; kind: 'reply' | 'followup' | 'proposal' | 'collect' | 'due' }
 
 /** Regla anti-olvido: días sin contacto tolerados por etapa antes de pedir atención. */
-const LIMIT: Record<string, number> = { new: 1, contacted: 4, qualified: 5, proposal_sent: 5 }
+const LIMIT = FORGET_LIMIT
 
 export function TodayView() {
   const lang = useStore((s) => s.lang); const es = lang !== 'en'

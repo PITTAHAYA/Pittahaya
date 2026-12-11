@@ -1,14 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, scheduleMeeting, sendEmail, setStage, STAGE_COLOR, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
+import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_COLOR, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
 
-type Tab = 'all' | 'mail' | 'agenda' | 'money' | 'files'
+type Tab = 'sum' | 'conv' | 'proj' | 'money' | 'files' | 'notes' | 'time'
 
 /** La ficha completa del cliente: todo lo que sabes de él, y todo lo que puedes hacer, en un lugar. */
 export function Client360() {
   const selected = useP((s) => s.selected), detail = useP((s) => s.detail)
   const base = useP((s) => s.leads.find((l) => l.id === s.selected))
-  const close = () => useP.setState({ selected: null, detail: null })
+  const close = closeClient
   return (
     <AnimatePresence>
       {selected && (
@@ -22,15 +22,17 @@ export function Client360() {
 }
 
 function Body({ l, d }: { l: Lead; d: Detail | null }) {
-  const [tab, setTab] = useState<Tab>('all')
+  const [tab, setTab] = useState<Tab>('sum')
   const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit'>(null)
-  useEffect(() => { setTab('all'); setModal(null) }, [l.id])
+  useEffect(() => { setTab('sum'); setModal(null) }, [l.id])
   const compose = useP((s) => s.compose)
   useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : 'mail'); if (compose.intent === 'meet') useP.setState({ compose: null }) } }, [compose, l.id])
   const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id))
   const value = Number(l.deal_value) || 0, paid = Number(l.amount_paid) || 0, c = cur(l), h = health(l)
   const emails = (d?.notes || []).filter((n) => /^✉️/.test(n.content))
-  const notes = (d?.notes || []).filter((n) => !/^✉️/.test(n.content))
+  const isConv = (t: string) => /^✉️/.test(t) || /^(☏|📞|💬|◔)|llam[eéó]|llamada|whatsapp/i.test(t)
+  const conv = (d?.notes || []).filter((n) => isConv(n.content))
+  const notes = (d?.notes || []).filter((n) => !isConv(n.content))
   const tasks = (d?.tasks || []).filter((t) => !/^📅|^❌/.test(t.title))
   const wa = String(l.phone || '').replace(/[^\d]/g, '')
   return (
@@ -66,38 +68,46 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
         <div className="pz-bar"><i style={{ width: value ? Math.min(100, (paid / value) * 100) + '%' : 0 }} /></div>
       </section>
 
-      <section className="pz-read">
-        <span className="pz-spark">✦</span>
-        <p>{read(l, h, meetings.length, emails.length)}</p>
-      </section>
-
+      {/* 7 pestañas: cada una responde una pregunta distinta sobre el cliente. */}
       <div className="pz-tabs">
-        {([['all', 'Todo'], ['mail', `Correos ${emails.length || ''}`], ['agenda', `Agenda ${meetings.length || ''}`], ['money', 'Dinero'], ['files', `Archivos ${d?.files.length || ''}`]] as [Tab, string][]).map(([id, t]) => (
+        {([['sum', 'Resumen IA'], ['conv', `Conversaciones ${conv.length || ''}`], ['proj', 'Proyectos'], ['money', `Facturas y pagos ${d?.invoices.length || ''}`], ['files', `Archivos ${d?.files.length || ''}`], ['notes', `Notas ${notes.length || ''}`], ['time', 'Timeline']] as [Tab, string][]).map(([id, t]) => (
           <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{t}</button>
         ))}
       </div>
 
-      {tab === 'all' && (
+      {/* ¿Quién es y qué hago ahora? Lectura por reglas siempre; la IA solo si Juan la pide (gasta). */}
+      {tab === 'sum' && (
         <>
+          <AiSummary l={l} />
           <Info l={l} />
-          <Tasks id={l.id} tasks={tasks} />
-          <Notes id={l.id} notes={notes} />
           {l.message && <section className="pz-block"><div className="pz-cap">Mensaje original</div><p className="pz-quote">“{l.message}”</p></section>}
         </>
       )}
-      {tab === 'mail' && (
+      {/* ¿Qué nos hemos dicho? Correos enviados + llamadas/WhatsApp registrados. */}
+      {tab === 'conv' && (
         <section className="pz-block">
-          <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>
-          {!emails.length && <p className="pz-dim">Aún no le has escrito desde el CRM.</p>}
-          {emails.map((n) => { const [head, ...rest] = n.content.split('\n\n'); return <details key={n.id} className="pz-mail"><summary><b>{(/Asunto: (.*)/.exec(head) || [])[1] || 'Correo'}</b><small>{new Date(n.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {/NO enviado/.test(head) ? 'no enviado' : 'enviado'}</small></summary><p>{rest.join('\n\n')}</p></details> })}
+          <div className="pz-inline">{l.email && <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>}{wa && <a className="pz-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}</div>
+          {!conv.length && <p className="pz-dim">Aún no hay conversaciones registradas. Los correos que envíes desde aquí se guardan solos; las respuestas aparecerán cuando conectemos Gmail.</p>}
+          {conv.map((n) => { const mail = /^✉️/.test(n.content); const [head, ...rest] = n.content.split('\n\n'); return <details key={n.id} className="pz-mail"><summary><b>{mail ? (/Asunto: (.*)/.exec(head) || [])[1] || 'Correo' : n.content.slice(0, 60)}</b><small>{new Date(n.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {mail ? (/NO enviado/.test(head) ? 'no enviado' : 'correo enviado') : 'llamada / mensaje'}</small></summary><p>{mail ? rest.join('\n\n') : n.content}</p></details> })}
         </section>
       )}
-      {tab === 'agenda' && (
-        <section className="pz-block">
-          <button className="pz-btn gold" onClick={() => setModal('meet')}>📅 Agendar reunión</button>
-          {!meetings.length && <p className="pz-dim">Sin reuniones. Las que agendes aparecen como faros en tu mundo.</p>}
-          {meetings.map((m) => <div key={m.id} className="pz-row static"><span className="pz-when">{daysUntil(m.due_date) <= 0 ? 'Hoy' : new Date(m.due_date + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="pz-grow"><b>{m.title.replace(/^📅\s*/, '')}</b></span></div>)}
-        </section>
+      {/* ¿Qué estamos haciendo para él? Servicio, etapa, pendientes y reuniones. */}
+      {tab === 'proj' && (
+        <>
+          <section className="pz-block">
+            <div className="pz-kv"><span>Servicio</span><b>{l.service || '—'}</b></div>
+            <div className="pz-kv"><span>Etapa</span><b>{STAGE_ES[l.status]}</b></div>
+            <div className="pz-kv"><span>Valor</span><b className="mono">{money(value, c)}</b></div>
+            <div className="pz-kv"><span>Próximo seguimiento</span><b>{l.next_followup ? String(l.next_followup).slice(0, 10) : '—'}</b></div>
+          </section>
+          <Tasks id={l.id} tasks={tasks} />
+          <section className="pz-block">
+            <div className="pz-cap">Reuniones</div>
+            {!meetings.length && <p className="pz-dim">Sin reuniones.</p>}
+            {meetings.map((m) => <div key={m.id} className="pz-row static"><span className="pz-when">{daysUntil(m.due_date) <= 0 ? 'Hoy' : new Date(m.due_date + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="pz-grow"><b>{m.title.replace(/^📅\s*/, '')}</b></span></div>)}
+            <button className="pz-btn" onClick={() => setModal('meet')}>Agendar reunión</button>
+          </section>
+        </>
       )}
       {tab === 'money' && (
         <section className="pz-block">
@@ -108,12 +118,15 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
           {!d?.invoices.length && <p className="pz-dim">Sin facturas.</p>}
           {d?.invoices.map((v) => <a key={v.id} className="pz-row" href={`/crm/invoice.html?invoice=${v.id}`} target="_blank" rel="noopener"><span className="mono pz-dim">{v.number}</span><span className="pz-grow"><b>{v.issue_date}</b><small>{v.status}</small></span><span className="mono">{money(v.total, v.currency)}</span></a>)}
           <div className="pz-inline">
-            <button className="pz-btn gold" onClick={() => setModal('pay')}>💰 Registrar pago</button>
+            <button className="pz-btn gold" onClick={() => setModal('pay')}>Registrar pago</button>
             <a className="pz-btn" href={`/crm/invoice.html?id=${l.id}`} target="_blank" rel="noopener">Crear factura</a>
           </div>
         </section>
       )}
       {tab === 'files' && <Files id={l.id} files={d?.files || []} />}
+      {tab === 'notes' && <Notes id={l.id} notes={notes} />}
+      {/* ¿Qué ha pasado y cuándo? Todo junto, lo más reciente arriba. */}
+      {tab === 'time' && <Timeline l={l} d={d} />}
 
       <AnimatePresence>
         {modal && (
@@ -134,6 +147,8 @@ function read(l: Lead, h: string, meet: number, mails: number) {
   if (l.status === 'won') return balance(l) > 0 ? `Ganado. Te debe ${money(balance(l), cur(l))}. Recuérdale el pago con un correo amable.` : 'Ganado y cobrado. Buen momento para pedirle una referencia o una reseña.'
   if (l.status === 'lost') return 'Perdido. Si quieres reactivarlo, un correo en 60 días suele funcionar.'
   if (l.status === 'new') return `Lead nuevo de hace ${d} día${d === 1 ? '' : 's'}. Responder en las primeras horas multiplica el cierre.`
+  if (h === 'cool' && l.status === 'proposal_sent') return `Propuesta sin respuesta hace ${d} días. Escríbele hoy para no enfriarlo.`
+  if (h === 'cool') return `${d} días sin contacto. Un mensaje corto lo mantiene caliente.`
   if (h === 'risk') return `${d} días sin movimiento. Se está perdiendo: llámalo o escríbele hoy.`
   if (!meet && (l.status === 'qualified' || l.status === 'proposal_sent')) return 'Está caliente y no tienes reunión agendada. Propón una para cerrar.'
   return `Al día. ${mails ? `Le has escrito ${mails} ${mails === 1 ? 'vez' : 'veces'}.` : 'Aún no le has escrito desde aquí.'}`
@@ -259,5 +274,51 @@ function EditForm({ l, done }: { l: Lead; done: () => void }) {
       {F.map((k) => <label key={k} className="pz-field"><span>{LBL[k]}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
       <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Guardar</button></div>
     </form>
+  )
+}
+
+/** Resumen: lectura por reglas (gratis) + resumen IA bajo demanda, que pasa por el interruptor de IA. */
+function AiSummary({ l }: { l: Lead }) {
+  const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id).length)
+  const d = useP((s) => s.detail)
+  const emails = (d?.notes || []).filter((n) => /^✉️/.test(n.content)).length
+  const [ai, setAi] = useState(''), [busy, setBusy] = useState(false)
+  useEffect(() => setAi(''), [l.id])
+  const run = async () => {
+    setBusy(true)
+    try {
+      const r = await api({ action: 'pitta-command' }, 'POST', { q: `Resume en 4 líneas al cliente ${l.name}${l.company ? ' (' + l.company + ')' : ''}: situación, riesgo y siguiente paso concreto.`, lang: 'es' })
+      setAi(r.say || 'Sin respuesta.')
+    } catch (e) { fail(e) } finally { setBusy(false) }
+  }
+  return (
+    <section className="pz-read">
+      <span className="pz-spark">✦</span>
+      <div className="pz-grow">
+        <p>{read(l, health(l), meetings, emails)}</p>
+        {ai && <p className="pz-ai">{ai}</p>}
+        {!ai && <button className="pz-link" onClick={run} disabled={busy}>{busy ? 'PITTA está leyendo la ficha…' : 'Resumen completo con IA →'}</button>}
+      </div>
+    </section>
+  )
+}
+
+/** Línea de tiempo: notas, correos, tareas, reuniones, facturas y archivos, ordenados por fecha. */
+function Timeline({ l, d }: { l: Lead; d: Detail | null }) {
+  const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id))
+  type Ev = { k: string; at: string; what: string; tag: string }
+  const ev: Ev[] = [{ k: 'c', at: l.created_at, what: 'Llegó como lead' + (l.service ? ' · ' + l.service : ''), tag: 'inicio' }]
+  for (const n of d?.notes || []) ev.push({ k: 'n' + n.id, at: n.created_at, what: /^✉️/.test(n.content) ? ((/Asunto: (.*)/.exec(n.content) || [])[1] || 'Correo enviado') : n.content.slice(0, 90), tag: /^✉️/.test(n.content) ? 'correo' : 'nota' })
+  for (const t of d?.tasks || []) if (!/^📅|^❌/.test(t.title)) ev.push({ k: 't' + t.id, at: (t as any).created_at || t.due_date || l.created_at, what: (t.completed ? '✓ ' : '') + t.title, tag: 'tarea' })
+  for (const m of meetings) ev.push({ k: 'm' + m.id, at: m.due_date + 'T12:00', what: m.title.replace(/^📅\s*/, ''), tag: 'reunión' })
+  for (const v of d?.invoices || []) ev.push({ k: 'i' + v.id, at: v.issue_date, what: `Factura ${v.number} · ${money(v.total, v.currency)}`, tag: 'factura' })
+  for (const f of d?.files || []) ev.push({ k: 'f' + f.name, at: (f as any).created_at || l.created_at, what: f.name, tag: 'archivo' })
+  ev.sort((a, b) => String(b.at).localeCompare(String(a.at)))
+  return (
+    <section className="pz-block pz-timeline">
+      {ev.map((e) => (
+        <div key={e.k} className="pz-tl"><i /><span className="mono pz-dim">{new Date(e.at).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</span><span className="pz-grow">{e.what}</span><small>{e.tag}</small></div>
+      ))}
+    </section>
   )
 }
