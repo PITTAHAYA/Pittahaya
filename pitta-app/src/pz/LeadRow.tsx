@@ -1,5 +1,5 @@
 import { PlanetAvatar } from './PlanetAvatar'
-import { cur, daysSince, flag, health, initials, money, openClient, STAGE_COLOR, type Lead } from './data'
+import { cur, daysSince, flag, health, money, openClient, type Lead } from './data'
 
 /** Fila de cliente reutilizable: nombre, por qué importa ahora y cuánto vale. Un click abre su ficha. */
 export function LeadRow({ l }: { l: Lead }) {

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { T } from '../design-tokens'
 import { useStore } from '../store/useStore'
-import { api, approve, askPitta, loadGcal, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP, openClient } from './data'
+import { api, approve, askPitta, loadGcal, loadInbox, toast, balance, daysUntil, health, listen, money, speak, useP, openClient } from './data'
 
 export function PittaPresence() {
   const booting = useStore((s) => s.booting)

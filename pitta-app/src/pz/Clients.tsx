@@ -4,7 +4,7 @@ const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qual
 /** Mismo planeta/avatar que en la galaxia; si aún no existe, uno con el tono del nombre. */
 const nebOf = (l: { id: string; name: string }) => useStore.getState().clients.find((c) => c.id === String(l.id)) || { id: l.id, hue: [...String(l.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7), name: l.name || '?', initial: (l.name || '?').slice(0, 1).toUpperCase() }
 import { useMemo, useState } from 'react'
-import { balance, createLead, cur, daysSince, flag, health, initials, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage, download, toast } from './data'
+import { balance, createLead, cur, daysSince, flag, health, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage, download, toast } from './data'
 
 /** Todos tus clientes, en un botón. Lista o tablero por etapa (arrastrar para mover). */
 export function ClientsView() {

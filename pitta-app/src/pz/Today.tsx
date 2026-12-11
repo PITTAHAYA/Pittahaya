@@ -6,7 +6,7 @@ import { PlanetAvatar } from './PlanetAvatar'
  */
 import { useMemo } from 'react'
 import { useStore } from '../store/useStore'
-import { FORGET_LIMIT, askPitta, balance, cur, daysSince, daysUntil, flag, health, initials, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
+import { FORGET_LIMIT, askPitta, balance, cur, daysSince, daysUntil, flag, health, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
 
 type Item = { id: string; l: Lead; score: number; why: string; kind: 'reply' | 'followup' | 'proposal' | 'collect' | 'due' }
 
@@ -38,7 +38,7 @@ export function TodayView() {
   const collect = items.filter((x) => x.kind === 'collect')
   const top = work[0]
   const owedTotal = collect.reduce((a, x) => a + balance(x.l), 0)
-  const date = new Intl.DateTimeFormat(es ? 'es-EC' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'America/Guayaquil' }).format(new Date())
+  const date = new Intl.DateTimeFormat(es ? 'es-EC' : 'en-US', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date())
 
   return (
     <div className="pz-today">

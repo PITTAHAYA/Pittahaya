@@ -16,14 +16,14 @@ export function PowerSwitch() {
     catch (e) { useStore.getState().toast('⚠ ' + String((e as Error).message).slice(0, 80), 'red') }
   }
   return (
-    <button onClick={toggle} title={on ? (es ? 'IA encendida (usa presupuesto). Toca para apagar.' : 'AI on. Tap to turn off.') : (es ? 'IA apagada: no gasta. Toca para encender.' : 'AI off: no spending. Tap to turn on.')}
+    <button className="pz-power" onClick={toggle} title={on ? (es ? 'IA encendida (usa presupuesto). Toca para apagar.' : 'AI on. Tap to turn off.') : (es ? 'IA apagada: no gasta. Toca para encender.' : 'AI off: no spending. Tap to turn on.')}
       style={{ position: 'fixed', bottom: 18, right: 18, zIndex: 60, display: 'flex', alignItems: 'center', gap: 8, height: 32, padding: '0 12px 0 8px', borderRadius: 999,
         background: 'rgba(12,10,16,.7)', border: '1px solid rgba(255,255,255,.12)', color: on ? '#ffd9a8' : '#9a93a8', backdropFilter: 'blur(14px)', cursor: 'pointer',
         font: '500 10.5px "JetBrains Mono", monospace', letterSpacing: '.14em' }}>
       <span style={{ width: 28, height: 15, borderRadius: 999, position: 'relative', background: on ? 'linear-gradient(90deg,#f5c77e,#ff4fa3)' : 'rgba(255,255,255,.1)', transition: 'background .3s' }}>
         <span style={{ position: 'absolute', top: 2, left: on ? 15 : 2, width: 11, height: 11, borderRadius: '50%', background: on ? '#fff' : '#77708a', transition: 'left .3s', boxShadow: on ? '0 0 8px #fff' : 'none' }} />
       </span>
-      {on ? (es ? 'IA ON' : 'AI ON') : (es ? 'IA OFF' : 'AI OFF')}
+      <em className="pz-power-l">{on ? (es ? 'IA ON' : 'AI ON') : (es ? 'IA OFF' : 'AI OFF')}</em>
     </button>
   )
 }

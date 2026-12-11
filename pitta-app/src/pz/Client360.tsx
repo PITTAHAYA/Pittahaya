@@ -9,7 +9,7 @@ const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qual
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { localZoneName, wallIn } from './time'
-import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_COLOR, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
+import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
 
 type Tab = 'sum' | 'conv' | 'proj' | 'money' | 'files' | 'notes' | 'time'
 
