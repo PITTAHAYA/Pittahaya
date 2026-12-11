@@ -6,7 +6,7 @@ import { probeAssets } from './lib/assets'
 import { LIVE, loadLiveClients } from './live/bridge'
 import { startSync } from './live/sync'
 import { PowerSwitch } from './live/Power'
-import { Treasury } from './live/Treasury'
+import { PittaLayer } from './pz/Layer'
 import { loadFiscal, useFiscal } from './live/fiscal'
 import { resetSim } from './lib/sim'
 import { initAudio, play, setMuted } from './lib/audio'
@@ -73,7 +73,7 @@ export default function App() {
       if (k === 'r' && !LIVE) return toggleRecording()
       if (k === 'f') return toggleFullscreen()
       if (k === 's' && !LIVE) return toggleSlowmo()
-      if (k === '$' && LIVE) return useFiscal.setState({ open: !useFiscal.getState().open })
+      if (k === '$' && LIVE) return import('./pz/data').then((d) => d.useP.setState({ view: 'finance' }))
       if (k === 'm') {
         setMuted(!s.muted)
         s.set({ muted: !s.muted })
@@ -133,7 +133,7 @@ export default function App() {
       <ErrorBoundary name="hud">
         <HUD />
         <PowerSwitch />
-        <Treasury />
+        {LIVE && <PittaLayer />}
       </ErrorBoundary>
       {!LIVE && <TimeMachine />}
       <Tooltip />

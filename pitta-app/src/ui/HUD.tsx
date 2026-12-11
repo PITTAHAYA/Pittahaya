@@ -1,3 +1,5 @@
+import { PittaNav } from '../pz/Layer'
+import { useP } from '../pz/data'
 import { LIVE, liveLeads, liveTotals } from '../live/bridge'
 import { useFiscal } from '../live/fiscal'
 import { gsap } from 'gsap'
@@ -84,6 +86,7 @@ function TopBar() {
         <span className="brand-by">{t.byPittahaya}</span>
       </button>
       <ModeSwitch />
+      {LIVE && <PittaNav />}
       <div className="top-right">
         {recording && !autopilot && (
           <div className="rec-badge">
@@ -135,7 +138,7 @@ function TopBar() {
           <span className="mono">?</span>
         </button>
         {LIVE && (
-          <button className="icon-btn glass" data-magnetic onClick={() => useFiscal.setState({ open: true })} title={(lang === 'es' ? 'Tesoro' : 'Treasury') + ' ($)'} aria-label="Tesoro" style={{ color: '#f5c77e' }}>
+          <button className="icon-btn glass" data-magnetic onClick={() => useP.setState({ view: 'finance' })} title={(lang === 'es' ? 'Tesoro' : 'Treasury') + ' ($)'} aria-label="Tesoro" style={{ color: '#f5c77e' }}>
             <span className="mono" style={{ fontSize: 16 }}>$</span>
           </button>
         )}
@@ -246,7 +249,7 @@ function OwedCard() {
   const owed = countries.reduce((a, c) => a + c.outstanding, 0)
   const tax = countries.filter((c) => c.threshold > 0).sort((a, b) => b.thresholdPct - a.thresholdPct)[0]
   return (
-    <button className="kpi glass" data-magnetic onClick={() => useFiscal.setState({ open: true })} style={{ textAlign: 'left', cursor: 'pointer' }}>
+    <button className="kpi glass" data-magnetic onClick={() => useP.setState({ view: 'finance' })} style={{ textAlign: 'left', cursor: 'pointer' }}>
       <div className="kpi-label"><span className="live-dot" /> {es ? 'POR COBRAR' : 'RECEIVABLE'}</div>
       <CountUp className="kpi-value mono" value={owed} format={(v) => fmtMoney(v)} duration={0.9} />
       <div className="kpi-sub">{tax ? `${tax.flag} ${tax.taxName}: ${tax.thresholdPct}% ${es ? 'del umbral' : 'of threshold'}` : es ? 'Abrir Tesoro →' : 'Open Treasury →'}</div>
@@ -265,7 +268,7 @@ function LiveKpis() {
   const t = useT()
   return (
     <div className="kpi-col left">
-      <button className="kpi glass kpi-revenue" data-revenue-target data-magnetic onClick={() => useFiscal.setState({ open: true })} style={{ textAlign: 'left', cursor: 'pointer' }}>
+      <button className="kpi glass kpi-revenue" data-revenue-target data-magnetic onClick={() => useP.setState({ view: 'finance' })} style={{ textAlign: 'left', cursor: 'pointer' }}>
         <div className="kpi-label">{es ? 'COBRADO · 30 DÍAS' : 'COLLECTED · 30 DAYS'}</div>
         <CountUp className="kpi-value gold mono" value={tot('revenueThisMonth')} format={(v) => fmtMoney(v)} duration={1.2} />
         <div className="kpi-sub">{es ? 'En el año' : 'This year'} <span className="mono">{fmtMoney(tot('yearRevenue'), true)}</span></div>

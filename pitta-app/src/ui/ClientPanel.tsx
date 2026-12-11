@@ -342,7 +342,7 @@ function LiveFinance({ c }: { c: Client }) {
         </button>
         {due > 0 && c.stage === 'won' && <button className="btn-ghost" data-magnetic onClick={pay}>{es ? 'Registrar pago' : 'Log payment'}</button>}
         <a className="btn-ghost" data-magnetic href={`/crm/invoice.html?id=${c.id}`} target="_blank" rel="noopener">{es ? 'Factura' : 'Invoice'}</a>
-        <a className="btn-ghost" data-magnetic href={`/crm/lead.html?id=${c.id}`} target="_blank" rel="noopener">{es ? 'Ficha completa' : 'Full file'}</a>
+        <button className="btn-ghost" data-magnetic onClick={() => import('../pz/data').then((d) => d.openClient(c.id))}>{es ? 'Ficha 360' : 'Full file'}</button>
       </div>
     </div>
   )
