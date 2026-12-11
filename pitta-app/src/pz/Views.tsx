@@ -1,0 +1,138 @@
+import { useEffect, useRef, useState } from 'react'
+import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead } from './data'
+import { LeadRow } from './App'
+
+/* ------------------------------------------------------------------ AGENDA */
+export function AgendaView() {
+  const meetings = useP((s) => s.meetings), leads = useP((s) => s.leads)
+  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10) })
+  const [f, setF] = useState({ id: '', what: 'Reunión', date: days[1], time: '10:00' })
+  const open = leads.filter((l) => l.status !== 'lost')
+  const late = meetings.filter((m) => daysUntil(m.due_date) < 0)
+  return (
+    <div className="pz-wrap">
+      <div className="pz-pagehead"><div><div className="pz-cap">Agenda</div><h1 className="serif">Próximas dos semanas</h1></div>
+        <a className="pz-btn" href="/crm/#agenda" target="_blank" rel="noopener">Conectar a Google Calendar</a></div>
+      <div className="pz-cal">
+        {days.map((d, i) => {
+          const list = meetings.filter((m) => m.due_date === d), dt = new Date(d + 'T12:00')
+          return (
+            <div key={d} className={`pz-day ${i === 0 ? 'today' : ''} ${dt.getDay() % 6 === 0 ? 'weekend' : ''}`}>
+              <div className="pz-dayhead"><span>{dt.toLocaleDateString('es', { weekday: 'short' })}</span><b>{dt.getDate()}</b></div>
+              {list.map((m) => <button key={m.id} className="pz-event" onClick={() => openClient(m.lead_id)}><b>{m.title.replace(/^📅\s*/, '')}</b><small>{m.lead?.name}</small></button>)}
+            </div>
+          )
+        })}
+      </div>
+      <div className="pz-grid2">
+        <div className="pz-card">
+          <div className="pz-cap">Agendar</div>
+          <form className="pz-stack" onSubmit={(e) => { e.preventDefault(); const l = leads.find((x) => x.id === f.id); if (!l) return; scheduleMeeting(l.id, `${f.what} con ${l.name.split(' ')[0]}`, f.date, f.time).catch(() => {}) }}>
+            <select value={f.id} onChange={(e) => setF({ ...f, id: e.target.value })}><option value="">¿Con quién?</option>{open.map((l) => <option key={l.id} value={l.id}>{l.name}{l.company ? ' · ' + l.company : ''}</option>)}</select>
+            <input value={f.what} onChange={(e) => setF({ ...f, what: e.target.value })} placeholder="Qué" />
+            <div className="pz-inline"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
+            <button className="pz-btn gold" disabled={!f.id}>Agendar · aparece en tu mundo</button>
+          </form>
+        </div>
+        <div className="pz-card">
+          <div className="pz-cap">Más adelante {late.length ? `· ${late.length} pasadas sin cerrar` : ''}</div>
+          {meetings.filter((m) => daysUntil(m.due_date) >= 14 || daysUntil(m.due_date) < 0).map((m) => <button key={m.id} className="pz-row" onClick={() => openClient(m.lead_id)}><span className="pz-when">{m.due_date}</span><span className="pz-grow"><b>{m.title.replace(/^📅\s*/, '')}</b><small>{m.lead?.name}</small></span></button>)}
+          {!meetings.length && <p className="pz-dim">Nada agendado todavía.</p>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ CORREOS */
+export function MailView() {
+  const leads = useP((s) => s.leads), chat = useP((s) => s.chat)
+  const pending = chat.flatMap((m) => m.pending || [])
+  const toAnswer = leads.filter((l) => l.status === 'new').slice(0, 20)
+  const followUp = leads.filter((l) => !['new', 'won', 'lost'].includes(l.status) && health(l) !== 'ok' && l.email).slice(0, 20)
+  const paying = leads.filter((l) => l.status === 'won' && (Number(l.deal_value) || 0) > (Number(l.amount_paid) || 0) && l.email)
+  const Section = ({ title, hint, list }: { title: string; hint: string; list: Lead[] }) => (
+    <div className="pz-card"><div className="pz-cap">{title} · {list.length}</div><p className="pz-dim" style={{ marginBottom: 8 }}>{hint}</p>{list.map((l) => <LeadRow key={l.id} l={l} />)}{!list.length && <p className="pz-dim">Nada aquí. 👌</p>}</div>
+  )
+  return (
+    <div className="pz-wrap">
+      <div className="pz-pagehead"><div><div className="pz-cap">Correos</div><h1 className="serif">A quién escribir hoy</h1></div></div>
+      {!!pending.length && (
+        <div className="pz-card" style={{ marginBottom: 16 }}>
+          <div className="pz-cap">Borradores de PITTA esperando tu aprobación</div>
+          {pending.map((p) => <Approval key={p.id} p={p} />)}
+        </div>
+      )}
+      <div className="pz-grid3">
+        <Section title="Responder" hint="Leads nuevos. Contestar rápido es lo que más cierra." list={toAnswer} />
+        <Section title="Seguimiento" hint="Se están enfriando: un correo corto los recupera." list={followUp} />
+        <Section title="Cobro" hint="Ganados con saldo: recordatorio amable." list={paying} />
+      </div>
+      <p className="pz-dim" style={{ marginTop: 14 }}>Abre un cliente → ✉ Correo → “Redactar con PITTA”. Tú revisas y envías. Leer tu bandeja de Gmail llega en la etapa de Gmail.</p>
+    </div>
+  )
+}
+
+function Approval({ p }: { p: { id: string; label: string; preview: string } }) {
+  return (
+    <div className="pz-approval">
+      <b>{p.label}</b><p>{p.preview}</p>
+      <div className="pz-inline"><button className="pz-btn" onClick={() => approve(p, false)}>Descartar</button><button className="pz-btn gold" onClick={() => approve(p, true)}>Aprobar y enviar</button></div>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ PITTA (agente) */
+const SUGGEST = ['¿Cómo va mi negocio esta semana?', '¿A quién debo llamar hoy?', '¿Quién me debe dinero?', 'Redacta un seguimiento para el lead más caliente', 'Agenda una llamada con mi próximo cliente el viernes a las 10']
+
+export function PittaView() {
+  const chat = useP((s) => s.chat), aiOn = useP((s) => s.aiOn), leads = useP((s) => s.leads)
+  const [q, setQ] = useState(''), [busy, setBusy] = useState(false), [listening, setListening] = useState(false), [speak, setSpeak] = useState(false)
+  const end = useRef<HTMLDivElement>(null)
+  useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth' }) }, [chat.length])
+  const send = async (text: string) => {
+    if (!text.trim() || busy) return
+    setQ(''); setBusy(true)
+    const say = await askPitta(text.trim()); setBusy(false)
+    if (speak && say && 'speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(say); u.lang = 'es-ES'; speechSynthesis.cancel(); speechSynthesis.speak(u) }
+  }
+  const listen = () => {
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+    if (!SR) return alert('Tu navegador no tiene dictado por voz. Usa Chrome o Safari.')
+    const r = new SR(); r.lang = 'es-ES'; r.interimResults = false
+    r.onresult = (e: any) => { const t = e.results[0][0].transcript; setSpeak(true); send(t) }
+    r.onend = () => setListening(false); setListening(true); r.start()
+  }
+  const forgotten = leads.filter((l) => health(l) === 'risk').length
+  return (
+    <div className="pz-wrap pz-chatwrap">
+      <div className="pz-pagehead"><div><div className="pz-cap">PITTA · tu agente</div><h1 className="serif">Pídeme lo que sea de tu negocio</h1></div></div>
+      {aiOn === false && <div className="pz-card pz-warn">PITTA está dormida para no gastar: entiende órdenes simples (abre, llama, WhatsApp a un cliente). Despiértala arriba para que piense, redacte y agende sola.</div>}
+      <div className="pz-chat">
+        {!chat.length && (
+          <div className="pz-hello-pitta">
+            <div className="pz-orb" />
+            <p className="serif">Hola Juan. Tienes {leads.length} clientes{forgotten ? `, y ${forgotten} se están enfriando` : ''}. ¿Qué hacemos?</p>
+            <div className="pz-suggest">{SUGGEST.map((s) => <button key={s} onClick={() => send(s)}>{s}</button>)}</div>
+          </div>
+        )}
+        {chat.map((m, i) => (
+          <div key={i} className={`pz-msg ${m.who}`}>
+            <p>{m.text}</p>
+            {m.links?.map((x) => <a key={x.url} className="pz-btn" href={x.url} target="_blank" rel="noopener">{x.label}</a>)}
+            {m.pending?.map((p) => <Approval key={p.id} p={p} />)}
+          </div>
+        ))}
+        {busy && <div className="pz-msg pitta"><p className="pz-typing"><i /><i /><i /></p></div>}
+        <div ref={end} />
+      </div>
+      <form className="pz-composer" onSubmit={(e) => { e.preventDefault(); send(q) }}>
+        <button type="button" className={`pz-mic ${listening ? 'on' : ''}`} onClick={listen} title="Hablar (gratis, voz del navegador)">🎙</button>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej: ¿quién no ha respondido mi propuesta? · agenda con Mario el viernes 10:00" />
+        <label className="pz-dim" title="PITTA responde en voz alta"><input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> voz</label>
+        <button className="pz-btn gold" disabled={busy}>Enviar</button>
+      </form>
+      <p className="pz-dim" style={{ marginTop: 8 }}>Todo lo que vaya a un cliente (correos) te lo muestro primero para que lo apruebes. {flag('ec')} {flag('ca')} · días sin hablar más altos primero: {leads.filter((l) => l.status !== 'lost').sort((a, b) => daysSince(b.updated_at) - daysSince(a.updated_at)).slice(0, 3).map((l) => l.name.split(' ')[0]).join(', ') || '—'}</p>
+    </div>
+  )
+}

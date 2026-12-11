@@ -1,0 +1,175 @@
+/**
+ * PITTA · capa de datos. Una sola fuente: /api/crm (la misma del CRM).
+ * En modo demo (crm_demo=1 o fuera de /crm/) usa una muestra local y no escribe nada.
+ */
+import { create } from 'zustand'
+
+export type Lead = Record<string, any> & { id: string; name: string; status: Stage }
+export type Stage = 'new' | 'contacted' | 'qualified' | 'proposal_sent' | 'won' | 'lost'
+export const STAGES: Stage[] = ['new', 'contacted', 'qualified', 'proposal_sent', 'won', 'lost']
+export const STAGE_ES: Record<Stage, string> = { new: 'Nuevo', contacted: 'Contactado', qualified: 'Calificado', proposal_sent: 'Propuesta', won: 'Ganado', lost: 'Perdido' }
+export const STAGE_COLOR: Record<Stage, string> = { new: '#e8c97a', contacted: '#c9943a', qualified: '#f08bb8', proposal_sent: '#e83487', won: '#7fd39a', lost: '#6b6470' }
+export type Meeting = { id: string; lead_id: string; title: string; due_date: string | null; lead: Lead | null }
+export type Country = { code: string; name: string; flag: string; currency: string; taxName: string; taxRate: number; registered: boolean; threshold: number; thresholdPct: number; thresholdRemaining: number; zone: string
+  revenueCollected: number; yearRevenue: number; rolling12Revenue: number; revenueThisMonth: number; pipelineValue: number; outstanding: number
+  taxCollected: number; withholding: number; taxPaid: number; taxNet: number; expenses: number; directCosts: number; operatingCosts: number; grossProfit: number; netProfit: number; wonDeals: number }
+export type Month = { month: string; label: string; revenue: number; expenses: number; profit: number }
+export type Detail = { lead: Lead; notes: { id: string; content: string; author: string; created_at: string }[]; tasks: { id: string; title: string; due_date: string | null; completed: boolean }[]; files: { path: string; name: string; size: number; uploaded_at: string; category: string }[]; invoices: any[] }
+export type Pending = { id: string; label: string; preview: string }
+export type Msg = { who: 'me' | 'pitta'; text: string; pending?: Pending[]; links?: { label: string; url: string }[] }
+
+const isDemo = () => { try { return localStorage.getItem('crm_demo') === '1' } catch { return false } }
+export const LIVE = location.pathname.startsWith('/crm/') && !isDemo()
+
+function token(): string | null {
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i) || ''
+    if (/^sb-.*-auth-token$/.test(k)) { try { return JSON.parse(localStorage.getItem(k) || '{}').access_token || null } catch { /* */ } }
+  }
+  return null
+}
+
+export async function api(params: Record<string, string>, method = 'GET', body?: unknown): Promise<any> {
+  if (!LIVE) return demoApi(params, method, body)
+  const t = token()
+  if (!t) { location.href = '/crm/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sesión requerida') }
+  const r = await fetch('/api/crm?' + new URLSearchParams(params), { method, headers: { Authorization: 'Bearer ' + t, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
+  if (r.status === 401) { location.href = '/crm/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sesión vencida') }
+  const j = await r.json().catch(() => ({}))
+  if (!r.ok) throw new Error(j.error || 'Error ' + r.status)
+  return j
+}
+
+/* ------------------------------------------------------------------ store */
+export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
+type S = {
+  view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
+  loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null
+  chat: Msg[]; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
+}
+export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], toasts: [], search: false }))
+const set = useP.setState
+let tid = 0
+export function toast(text: string, tone: 'ok' | 'err' = 'ok') {
+  const id = ++tid; set((s) => ({ toasts: [...s.toasts, { id, text, tone }] }))
+  setTimeout(() => set((s) => ({ toasts: s.toasts.filter((t) => t.id !== id) })), 3800)
+}
+export const fail = (e: unknown) => toast(String((e as Error)?.message || e).slice(0, 120), 'err')
+
+export async function loadAll() {
+  const [l, a, f, m, i, e, p] = await Promise.all([
+    api({ action: 'leads', limit: '1000', offset: '0', sort: 'created_at', order: 'desc' }),
+    api({ action: 'agenda' }).catch(() => ({ upcoming: [] })),
+    api({ action: 'fiscal' }).catch(() => ({ countries: [] })),
+    api({ action: 'monthly' }).catch(() => ({ countries: [] })),
+    api({ action: 'invoices' }).catch(() => ({ invoices: [] })),
+    api({ action: 'expenses' }).catch(() => ({ expenses: [] })),
+    api({ action: 'pitta-power' }).catch(() => ({ on: false })),
+  ])
+  // meses: suma de todos los países
+  const mm = new Map<string, Month>()
+  for (const c of m.countries || []) for (const x of c.months) { const o = mm.get(x.month) || { month: x.month, label: x.label, revenue: 0, expenses: 0, profit: 0 }; o.revenue += x.revenue; o.expenses += x.expenses; o.profit += x.profit; mm.set(x.month, o) }
+  set({ leads: l.leads || [], meetings: a.upcoming || [], countries: f.countries || [], months: [...mm.values()].sort((a, b) => a.month.localeCompare(b.month)), invoices: i.invoices || [], expenses: e.expenses || [], aiOn: !!p.on, loaded: true })
+  const sel = useP.getState().selected
+  if (sel) openClient(sel, true)
+}
+
+export async function openClient(id: string, quiet = false) {
+  if (!quiet) set({ selected: id, detail: null })
+  try {
+    const [d, f, i] = await Promise.all([api({ action: 'lead', id }), api({ action: 'files', lead_id: id }).catch(() => ({ files: [] })), api({ action: 'invoices', lead_id: id }).catch(() => ({ invoices: [] }))])
+    if (useP.getState().selected === id) set({ detail: { lead: d.lead, notes: d.notes || [], tasks: d.tasks || [], files: f.files || [], invoices: i.invoices || [] } })
+  } catch (e) { fail(e) }
+}
+
+/* ------------------------------------------------------------------ acciones (todas escriben en el CRM y recargan) */
+async function act(fn: () => Promise<any>, ok: string) {
+  try { await fn(); toast(ok); await loadAll() } catch (e) { fail(e); throw e }
+}
+export const setStage = (id: string, status: Stage) => act(() => api({ action: 'lead', id }, 'PATCH', { status }), '✓ Etapa: ' + STAGE_ES[status])
+export const updateLead = (id: string, patch: Record<string, unknown>) => act(() => api({ action: 'lead', id }, 'PATCH', patch), '✓ Guardado')
+export const addNote = (id: string, content: string) => act(() => api({ action: 'note', id }, 'POST', { content, author: 'Juan' }), '✓ Nota guardada')
+export const addTask = (id: string, title: string, due_date: string) => act(() => api({ action: 'task', id }, 'POST', { title, due_date }), '✓ Tarea creada')
+export const toggleTask = (taskId: string, completed: boolean) => act(() => api({ action: 'task', id: taskId }, 'PATCH', { completed }), completed ? '✓ Hecha' : 'Reabierta')
+export const scheduleMeeting = (id: string, what: string, date: string, time: string) =>
+  act(() => api({ action: 'task', id }, 'POST', { title: `📅 ${what}${time ? ' · ' + time : ''}`, due_date: date }), '📅 Agendada · ya está en tu mundo')
+export const sendEmail = (id: string, subject: string, body: string) => act(() => api({ action: 'send-email' }, 'POST', { id, subject, body }), '✉ Correo enviado')
+export const logPayment = (l: Lead, amount: number) => {
+  const total = (Number(l.amount_paid) || 0) + amount, value = Number(l.deal_value) || 0
+  return act(async () => {
+    await api({ action: 'lead', id: l.id }, 'PATCH', { amount_paid: total, payment_status: value > 0 && total >= value ? 'paid' : 'partial' })
+    await api({ action: 'note', id: l.id }, 'POST', { content: `💰 Pago recibido: ${money(amount, cur(l))}`, author: 'Juan' })
+  }, '💰 Pago registrado')
+}
+export const addExpense = (b: Record<string, unknown>) => act(() => api({ action: 'expense' }, 'POST', b), '✓ Gasto guardado')
+export const createLead = (b: Record<string, unknown>) => act(() => api({ action: 'create-lead' }, 'POST', b), '✓ Cliente creado')
+export async function setAi(on: boolean) { try { const r = await api({ action: 'pitta-power' }, 'POST', { on }); set({ aiOn: !!r.on }); toast(r.on ? 'PITTA despierta' : 'PITTA dormida · sin gasto') } catch (e) { fail(e) } }
+
+export async function askPitta(text: string) {
+  set((s) => ({ chat: [...s.chat, { who: 'me', text }] }))
+  try {
+    const r = await api({ action: 'pitta-command' }, 'POST', { q: text, lang: 'es' })
+    set((s) => ({ chat: [...s.chat, { who: 'pitta', text: r.say || '…', pending: r.pending, links: r.links }] }))
+    if (r.action?.type === 'open' && r.lead?.id) { set({ selected: r.lead.id }); openClient(r.lead.id) }
+    if (r.did?.length || r.agent) loadAll().catch(() => {})
+    return r.say as string
+  } catch (e) { fail(e); return '' }
+}
+export async function approve(p: Pending, yes: boolean) {
+  try { const r = await api({ action: 'pitta-approve' }, 'POST', { id: p.id, approve: yes }); toast(yes ? (r.ok === false ? 'No se pudo enviar' : '✉ Enviado') : 'Descartado'); set((s) => ({ chat: s.chat.map((m) => ({ ...m, pending: m.pending?.filter((x) => x.id !== p.id) })) })); loadAll() } catch (e) { fail(e) }
+}
+
+/* ------------------------------------------------------------------ utilidades */
+export const cur = (l: Lead) => l.currency || (l.country === 'ca' ? 'CAD' : 'USD')
+export const money = (n: number, c = 'USD', short = false) => {
+  const v = Math.round(Number(n) || 0), a = Math.abs(v), sign = v < 0 ? '-' : '', sym = c === 'CAD' ? 'C$' : '$'
+  if (short && a >= 1000) return sign + sym + (a >= 1e6 ? (a / 1e6).toFixed(1) + 'M' : (a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K')
+  return sign + sym + a.toLocaleString('en-US')
+}
+export const flag = (c?: string) => ({ ec: '🇪🇨', ca: '🇨🇦', us: '🇺🇸', mx: '🇲🇽', co: '🇨🇴', pe: '🇵🇪', es: '🇪🇸' } as Record<string, string>)[String(c || '').toLowerCase()] || '🌎'
+export const daysSince = (iso?: string) => (iso ? Math.floor((Date.now() - new Date(iso).getTime()) / 864e5) : 0)
+export const daysUntil = (d?: string | null) => (d ? Math.round((new Date(d + 'T12:00:00').getTime() - Date.now()) / 864e5) : 99)
+export const balance = (l: Lead) => Math.max(0, (Number(l.deal_value) || 0) - (Number(l.amount_paid) || 0))
+export const isOpen = (l: Lead) => !['won', 'lost'].includes(l.status)
+/** Salud: días sin movimiento según la etapa. */
+export function health(l: Lead): 'ok' | 'cool' | 'risk' {
+  if (!isOpen(l)) return 'ok'
+  const d = daysSince(l.updated_at || l.created_at), lim = l.status === 'new' ? 1 : l.status === 'proposal_sent' ? 5 : 7
+  return d > lim * 2 ? 'risk' : d > lim ? 'cool' : 'ok'
+}
+export const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
+
+/* ------------------------------------------------------------------ demo (sin escribir nada) */
+const D = (n: number) => new Date(Date.now() - n * 864e5).toISOString()
+const F = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
+const demo = {
+  leads: [
+    ['Mario Pérez', 'Café Andino', 'Web premium + IA', 'ec', 'proposal_sent', 3200, 0, 6],
+    ['Sarah Lee', 'Brightpath Studio', 'Website + AI agent', 'ca', 'won', 5400, 2700, 12],
+    ['Camila Herrera', 'Estudio Herrera', 'Landing de lujo', 'ec', 'new', 1800, 0, 0],
+    ['Liam Bennett', 'Bennett Realty', 'AI automation', 'ca', 'qualified', 6100, 0, 3],
+    ['Valeria Ortiz', 'Ortiz Dental', 'Web + citas IA', 'ec', 'contacted', 2400, 0, 9],
+    ['Noah Tremblay', 'Northline Coffee', 'Shopify + IA', 'ca', 'won', 4200, 4200, 30],
+    ['Daniela Ruiz', 'Ruiz Abogados', 'Web corporativa', 'ec', 'proposal_sent', 3900, 0, 2],
+    ['Ethan Clarke', 'Clarke Fitness', 'App de reservas', 'ca', 'contacted', 2800, 0, 15],
+  ].map((a, i) => ({ id: 'demo-' + i, name: a[0], company: a[1], service: a[2], country: a[3], status: a[4], deal_value: a[5], amount_paid: a[6], currency: a[3] === 'ca' ? 'CAD' : 'USD', email: `cliente${i}@ejemplo.com`, phone: '+59399000000' + i, created_at: D((a[7] as number) + 4), updated_at: D(a[7] as number), priority: i % 3 ? 'warm' : 'hot', message: 'Quiero llevar mi negocio a otro nivel.' })) as Lead[],
+}
+async function demoApi(p: Record<string, string>, method: string, _b?: unknown): Promise<any> {
+  if (method !== 'GET') { toast('Modo demo: no se guarda nada'); return {} }
+  const L = demo.leads
+  switch (p.action) {
+    case 'leads': return { leads: L }
+    case 'agenda': return { upcoming: [{ id: 'm1', lead_id: 'demo-0', title: '📅 Presentar propuesta · 10:00', due_date: F(1), lead: L[0] }, { id: 'm2', lead_id: 'demo-3', title: '📅 Llamada de cierre · 16:30', due_date: F(3), lead: L[3] }, { id: 'm3', lead_id: 'demo-6', title: '📅 Revisión de diseño · 11:00', due_date: F(6), lead: L[6] }] }
+    case 'fiscal': return { countries: [
+      { code: 'ec', name: 'Ecuador', flag: '🇪🇨', currency: 'USD', taxName: 'IVA', taxRate: 15, registered: true, threshold: 0, thresholdPct: 0, thresholdRemaining: 0, zone: 'safe', revenueCollected: 0, yearRevenue: 0, rolling12Revenue: 0, revenueThisMonth: 0, pipelineValue: 13300, outstanding: 0, taxCollected: 0, withholding: 0, taxPaid: 18, taxNet: -18, expenses: 340, directCosts: 0, operatingCosts: 340, grossProfit: 0, netProfit: -340, wonDeals: 0 },
+      { code: 'ca', name: 'Canadá', flag: '🇨🇦', currency: 'CAD', taxName: 'GST/HST', taxRate: 13, registered: false, threshold: 30000, thresholdPct: 23, thresholdRemaining: 23100, zone: 'safe', revenueCollected: 6900, yearRevenue: 6900, rolling12Revenue: 6900, revenueThisMonth: 2700, pipelineValue: 8900, outstanding: 2700, taxCollected: 0, withholding: 0, taxPaid: 0, taxNet: 0, expenses: 120, directCosts: 0, operatingCosts: 120, grossProfit: 6900, netProfit: 6780, wonDeals: 2 }] }
+    case 'monthly': return { countries: [{ months: Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 11 + i); const r = i === 10 ? 4200 : i === 11 ? 2700 : 0; return { month: d.toISOString().slice(0, 7), label: d.toLocaleDateString('es', { month: 'short' }), revenue: r, expenses: i > 8 ? 150 : 0, profit: r - (i > 8 ? 150 : 0) } }) }] }
+    case 'invoices': return { invoices: p.lead_id && p.lead_id !== 'demo-1' ? [] : [{ id: 'i1', number: 'F-0001', client_name: 'Sarah Lee', issue_date: F(-12), status: 'issued', total: 5400, amount_paid: 2700, currency: 'CAD' }] }
+    case 'expenses': return { expenses: [{ id: 'e1', label: 'Adobe Creative Cloud', amount: 60, currency: 'USD', expense_date: F(-8), category: 'software', cost_type: 'operating' }, { id: 'e2', label: 'Hosting Vercel', amount: 20, currency: 'USD', expense_date: F(-5), category: 'software', cost_type: 'operating' }] }
+    case 'pitta-power': return { on: false }
+    case 'lead': { const l = L.find((x) => x.id === p.id)!; return { lead: l, notes: [{ id: 'n1', content: 'Llamada: le encantó el moodboard, quiere ver precios.', author: 'Juan', created_at: D(2) }, { id: 'n2', content: '✉️ Correo enviado\nAsunto: Tu propuesta Pittahaya\n\nHola, te comparto la propuesta…', author: 'PITTA', created_at: D(4) }], tasks: [{ id: 't1', title: 'Enviar contrato', due_date: F(1), completed: false }] } }
+    case 'files': return { files: [] }
+    case 'pitta-command': return { say: 'Estoy en modo demo. En tu CRM real puedo redactar, agendar y mover clientes.' }
+    default: return {}
+  }
+}
