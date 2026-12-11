@@ -1457,14 +1457,14 @@ async function pittaFacts() {
   return { leads: L, forgotten, meetings, new24: new24.map(l => ({ id: l.id, name: l.name, service: l.service, country: l.country })), uncontacted: uncontacted.length, owed, pipeline, total: L.length };
 }
 
-async function pittaLLM(system, user, maxTokens = 700) {
+async function pittaLLM(system, user, maxTokens = 700, model = 'claude-haiku-4-5-20251001') {
   const key = process.env.LLM_API_KEY;
   if (!key) return null;
   try {
     const r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
     });
     if (!r.ok) { console.error('pitta_llm', r.status); return null; }
     const j = await r.json();
@@ -1599,6 +1599,46 @@ async function postPittaTelegramSetup(req, res) {
   return res.status(j.ok ? 200 : 500).json({ ok: !!j.ok, description: j.description || null });
 }
 
+
+// Correo a un cliente escrito/aprobado por Juan en PITTA (él pulsó "Enviar").
+async function postSendEmail(req, res) {
+  const b = req.body || {};
+  if (!isUuid(b.id)) return res.status(400).json({ error: 'id' });
+  const subject = sanitize(b.subject, 200), body = String(b.body || '').slice(0, 6000);
+  if (!subject || !body.trim()) return res.status(400).json({ error: 'Falta asunto o texto' });
+  const { data: lead } = await supabase.from('leads').select('id,name,email').eq('id', b.id).maybeSingle();
+  if (!lead || !lead.email) return res.status(400).json({ error: 'El cliente no tiene correo' });
+  const key = process.env.RESEND_API_KEY;
+  let sent = false;
+  if (key) {
+    const esc = (t) => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ from: process.env.LEAD_FROM_EMAIL || 'Pittahaya <hola@jfmcorporation.com>', to: [lead.email], reply_to: process.env.LEAD_TO_EMAIL || 'jfmcorp@jfmcorporation.com', subject,
+        html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1a1a1a;max-width:560px">${esc(body).replace(/\n/g, '<br>')}<p style="margin-top:22px;color:#9a8f7d;font-size:12px">Pittahaya · pittahaya.com</p></div>`, text: body }) });
+    sent = r.ok;
+    if (!r.ok) console.error('send_email', r.status, (await r.text()).slice(0, 200));
+  }
+  await supabase.from('lead_notes').insert({ lead_id: lead.id, author: 'PITTA', content: `${sent ? '✉️ Correo enviado' : '✉️ Correo NO enviado (falta RESEND_API_KEY)'}\nAsunto: ${subject}\n\n${body}` });
+  await supabase.from('leads').update({ last_followup_at: new Date().toISOString() }).eq('id', lead.id);
+  return res.status(200).json({ ok: true, sent });
+}
+
+
+// Borrador de seguimiento para el panel de PITTA (botón Draft). Sin IA encendida → el
+// cliente usa su redactor local.
+async function postPittaFollowup(req, res) {
+  const { pittaEnabled } = require('../lib/pitta-agent.js');
+  if (!(await pittaEnabled()) || !process.env.LLM_API_KEY) return res.status(200).json({ text: null, off: true });
+  const b = req.body || {}, c = b.context || {}, lang = b.lang === 'en' ? 'en' : 'es';
+  const tones = { warm: 'warm and personal', pro: 'polished and professional', direct: 'brief and direct, one clear ask' };
+  const ctx = { name: sanitize(c.name, 100), company: sanitize(c.company, 120), project: sanitize(c.project, 160), stage: sanitize(c.stage, 30), value: Number(c.value) || 0,
+    daysSinceContact: Number(c.daysSinceContact) || 0, lastActivities: (c.lastActivities || []).slice(0, 6).map(x => sanitize(x, 160)), notes: (c.notes || []).slice(0, 5).map(x => sanitize(x, 200)) };
+  const text = await pittaLLM(
+    `You write short follow-up emails for Juan Moscoso, founder of Pittahaya (premium websites and AI automation, Ecuador & Canada). Use ONLY the facts given; never invent prices, dates, meetings or attachments. Max 110 words in the body. Human, specific, no buzzwords, no emoji. Tone: ${tones[b.tone] || tones.warm}. Write in ${lang === 'en' ? 'English' : 'Spanish'}. Output: first line "Subject: ...", blank line, then the body, signed "Juan · Pittahaya".`,
+    `Client context: ${JSON.stringify(ctx)}. Why now: ${JSON.stringify((b.reasons || []).slice(0, 4))}`, 500, process.env.PITTA_MODEL || 'claude-sonnet-5');
+  return res.status(200).json({ text: text || null });
+}
+
 // Enlace privado del calendario (.ics) para suscribirlo en el teléfono.
 function calendarToken() {
   const seed = process.env.CALENDAR_TOKEN || process.env.SUPABASE_SERVICE_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY || '';
@@ -1693,6 +1733,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && action === 'pitta-command') return await postPittaCommand(req, res);
     if (req.method === 'GET'  && action === 'pitta-power') return await getPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
+    if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
+    if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
     if (req.method === 'POST' && action === 'pitta-approve') return await postPittaApprove(req, res);
     if (req.method === 'POST' && action === 'pitta-telegram-setup') return await postPittaTelegramSetup(req, res);
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);

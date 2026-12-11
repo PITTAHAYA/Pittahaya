@@ -25,3 +25,8 @@ social-posts/
 
 # copia de seguridad local del ATLAS de una sola página
 /.backup-atlas/
+
+# Código fuente de PITTA (se publica ya compilado en crm/pitta/)
+/pitta-app/
+/assets/pitta/*.src
+/assets/pitta/*.json
