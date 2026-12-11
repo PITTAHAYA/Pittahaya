@@ -1,3 +1,8 @@
+import { Avatar } from '../ui/Avatar'
+import { useStore } from '../store/useStore'
+const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qualified: 'proposal', proposal_sent: 'negotiation', won: 'won', lost: 'lost' }
+/** Mismo planeta/avatar que en la galaxia; si aún no existe, uno con el tono del nombre. */
+const nebOf = (l: { id: string; name: string }) => useStore.getState().clients.find((c) => c.id === String(l.id)) || { id: l.id, hue: [...String(l.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7), name: l.name || '?', initial: (l.name || '?').slice(0, 1).toUpperCase() }
 import { useMemo, useState } from 'react'
 import { balance, createLead, cur, daysSince, flag, health, initials, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage, download, toast } from './data'
 
@@ -34,9 +39,9 @@ export function ClientsView() {
           <div className="pz-tr pz-th"><span>Cliente</span><span>Empresa · servicio</span><span>Etapa</span><span>Valor</span><span>Saldo</span><span>Último mov.</span></div>
           {list.map((l) => (
             <button key={l.id} className="pz-tr" onClick={() => openClient(l.id)}>
-              <span className="pz-who"><i className="pz-av" style={{ ['--c' as string]: STAGE_COLOR[l.status] }}>{initials(l.name)}</i><span><b>{flag(l.country)} {l.name}</b><small>{l.email}</small></span></span>
+              <span className="pz-who"><Avatar client={nebOf(l)} size={38} ring={l.status === 'won'} /><span><b>{flag(l.country)} {l.name}</b><small>{l.email}</small></span></span>
               <span>{l.company || '—'}<small>{l.service}</small></span>
-              <span><em className="pz-chip" style={{ ['--c' as string]: STAGE_COLOR[l.status] }}>{STAGE_ES[l.status]}</em></span>
+              <span><span className={`stage-chip st-${CHIP[l.status]}`}>{STAGE_ES[l.status]}</span></span>
               <span className="mono">{money(Number(l.deal_value) || 0, cur(l))}</span>
               <span className={`mono ${balance(l) && l.status === 'won' ? 'pink' : 'pz-dim'}`}>{l.status === 'won' ? money(balance(l), cur(l)) : '—'}</span>
               <span className={health(l)}>{daysSince(l.updated_at || l.created_at)}d</span>

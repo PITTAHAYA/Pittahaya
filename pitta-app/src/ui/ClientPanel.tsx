@@ -58,7 +58,7 @@ export function ClientPanel() {
   )
 }
 
-function EngagementRing({ value }: { value: number }) {
+export function EngagementRing({ value }: { value: number }) {
   const r = 26
   const C = 2 * Math.PI * r
   return (
@@ -341,7 +341,7 @@ function LiveFinance({ c }: { c: Client }) {
           <span className="spark">✦</span> {es ? 'Redactar seguimiento' : 'Draft follow-up'}
         </button>
         {due > 0 && c.stage === 'won' && <button className="btn-ghost" data-magnetic onClick={pay}>{es ? 'Registrar pago' : 'Log payment'}</button>}
-        <a className="btn-ghost" data-magnetic href={`/crm/invoice.html?id=${c.id}`} target="_blank" rel="noopener">{es ? 'Factura' : 'Invoice'}</a>
+        <button className="btn-ghost" data-magnetic onClick={() => import('../pz/data').then((d) => { d.openClient(c.id); d.useP.setState({ compose: { id: c.id, intent: 'inv' } }) })}>{es ? 'Factura' : 'Invoice'}</button>
         <button className="btn-ghost" data-magnetic onClick={() => import('../pz/data').then((d) => d.openClient(c.id))}>{es ? 'Ficha 360' : 'Full file'}</button>
       </div>
     </div>

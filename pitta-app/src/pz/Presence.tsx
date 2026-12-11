@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { T } from '../design-tokens'
 import { useStore } from '../store/useStore'
-import { api, approve, askPitta, loadGcal, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP , openClient } from './data'
+import { api, approve, askPitta, loadGcal, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP, openClient } from './data'
 
 export function PittaPresence() {
   const booting = useStore((s) => s.booting)
@@ -76,7 +76,7 @@ export function PittaPresence() {
           <form className="pz-pres-ask" onSubmit={(e) => { e.preventDefault(); send(q) }}>
             <input ref={inp} value={q} onChange={(e) => setQ(e.target.value)} placeholder={es ? 'Pídele algo a PITTA: “¿quién no ha pagado?”' : 'Ask PITTA: “who hasn’t paid?”'} />
             <button type="button" className={`pz-pres-mic ${mic ? 'on' : ''}`} title={es ? 'Hablar (voz gratis)' : 'Talk (free voice)'}
-              onClick={() => { if (!listen(lang, (t) => send(t, true), () => setMic(false))) return alert(es ? 'Tu navegador no tiene dictado. Usa Chrome o Safari.' : 'No dictation in this browser.'); setMic(true) }}>
+              aria-pressed={mic} onClick={() => { if (mic) { listen(lang, () => {}); return } const ok = listen(lang, (t) => { setQ(''); send(t, true) }, () => setMic(false), (t) => setQ(t)); if (!ok) toast(es ? 'Este navegador no tiene dictado. Usa Chrome o Safari.' : 'No dictation in this browser.', 'err'); else setMic(true) }}>
               <svg viewBox="0 0 24 24" width="15" height="15"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg>
             </button>
           </form>

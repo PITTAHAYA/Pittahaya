@@ -1,4 +1,11 @@
 import { InvoiceForm } from './Invoice'
+import { Avatar } from '../ui/Avatar'
+import { CountUp } from '../ui/CountUp'
+import { EngagementRing } from '../ui/ClientPanel'
+import { engagementOf } from '../lib/health'
+import { useStore } from '../store/useStore'
+/** Color de etapa igual al de la galaxia. */
+const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qualified: 'proposal', proposal_sent: 'negotiation', won: 'won', lost: 'lost' }
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { localZoneName, wallIn } from './time'
@@ -15,7 +22,7 @@ export function Client360() {
     <AnimatePresence>
       {selected && (
         <motion.aside key={selected} className="pz-drawer" initial={{ x: '105%' }} animate={{ x: 0 }} exit={{ x: '105%' }} transition={{ type: 'spring', stiffness: 170, damping: 26 }}>
-          <button className="pz-x" onClick={close} aria-label="Cerrar">✕</button>
+          <button className="close-btn" onClick={close} aria-label="Cerrar"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg></button>
           {base || detail ? <Body l={{ ...(base || {}), ...(detail?.lead || {}) } as Lead} d={detail} /> : <p className="pz-dim">Cargando…</p>}
         </motion.aside>
       )}
@@ -28,7 +35,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv'>(null)
   useEffect(() => { setTab('sum'); setModal(null) }, [l.id])
   const compose = useP((s) => s.compose)
-  useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : 'mail'); if (compose.intent === 'meet') useP.setState({ compose: null }) } }, [compose, l.id])
+  useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : compose.intent === 'inv' ? 'inv' : 'mail'); if (compose.intent === 'meet' || compose.intent === 'inv') useP.setState({ compose: null }) } }, [compose, l.id])
   const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id))
   const value = Number(l.deal_value) || 0, paid = Number(l.amount_paid) || 0, c = cur(l), h = health(l)
   const emails = (d?.notes || []).filter((n) => /^✉️/.test(n.content))
@@ -37,43 +44,63 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const notes = (d?.notes || []).filter((n) => !isConv(n.content))
   const tasks = (d?.tasks || []).filter((t) => !/^📅|^❌/.test(t.title))
   const wa = String(l.phone || '').replace(/[^\d]/g, '')
+  const neb = useStore((st) => st.clients.find((x) => x.id === String(l.id)))
   return (
     <div className="pz-360">
-      <header className="pz-360-head">
-        <div className="pz-360-av" style={{ ['--c' as string]: STAGE_COLOR[l.status] }}>{initials(l.name || '?')}</div>
-        <div className="pz-grow">
-          <h2 className="serif">{l.name}</h2>
-          <p>{[l.company, l.service].filter(Boolean).join(' · ')}</p>
-          <p className="pz-dim">{flag(l.country)} {l.city ? l.city + ', ' : ''}{String(l.country || '').toUpperCase()} · cliente desde {new Date(l.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' })}</p>
+      {/* Mismo lenguaje que el panel de la galaxia: identidad, valor y etapa de un vistazo. */}
+      <header className="panel-head pz-hero">
+        <div className="panel-id">
+          <motion.div initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 200, damping: 15 }}>
+            <Avatar client={neb || { id: l.id, hue: 330, name: l.name || '?', initial: initials(l.name || '?') }} size={76} ring />
+          </motion.div>
+          <div style={{ minWidth: 0 }}>
+            <motion.div className="panel-name serif" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.5 }}>{l.name}</motion.div>
+            <div className="panel-role">{[l.company && l.company !== '—' ? l.company : '', l.service].filter(Boolean).join(' · ') || 'Sin empresa'}</div>
+            <div className="panel-tags">
+              <span className={`stage-chip st-${CHIP[l.status]}`}>{STAGE_ES[l.status]}</span>
+              {h !== 'ok' && l.status !== 'won' && l.status !== 'lost' && <span className={`stage-chip ${h === 'risk' ? 'risk' : 'st-qualified'}`}>{h === 'risk' ? 'En riesgo' : 'Enfriándose'} · {daysSince(l.updated_at || l.created_at)}d</span>}
+              {l.country && <span className="tag">{flag(l.country)} {String(l.country).toUpperCase()}</span>}
+              {l.priority && <span className="tag">{l.priority}</span>}
+              <span className="tag">desde {new Date(l.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })}</span>
+            </div>
+          </div>
+        </div>
+        <div className="panel-stats">
+          <div>
+            <div className="kpi-label">Valor del proyecto</div>
+            <CountUp className="panel-value mono gold" value={value} format={(v) => money(v, c)} duration={1.2} />
+            <div className="pz-paidline">{paid > 0 ? <>Cobrado <b className="gold">{money(paid, c)}</b>{balance(l) > 0 && <> · debe <b className="pink">{money(balance(l), c)}</b></>}</> : value ? 'Sin cobros aún' : 'Ponle valor con Editar'}</div>
+          </div>
+          <div className="eng-wrap"><div className="kpi-label">Engagement</div><EngagementRing value={neb ? engagementOf(neb) : 50} /></div>
+        </div>
+        {/* La barra de etapas es también el control: toca una etapa para mover al cliente. */}
+        <div className="stage-track pz-track">
+          {STAGES.filter((s) => s !== 'lost').map((s, i) => {
+            const idx = STAGES.indexOf(l.status)
+            return (
+              <button key={s} className={`stage-seg ${l.status !== 'lost' && i <= idx ? 'lit' : ''} ${i === idx ? 'now' : ''}`} onClick={() => l.status !== s && setStage(l.id, s).then(() => openClient(l.id, true)).catch(() => {})} title={`Mover a ${STAGE_ES[s]}`}>
+                <motion.i initial={{ scaleX: 0 }} animate={{ scaleX: l.status !== 'lost' && i <= idx ? 1 : 0 }} transition={{ delay: 0.2 + i * 0.08, duration: 0.5 }} />
+                <span>{STAGE_ES[s]}</span>
+              </button>
+            )
+          })}
+          <button className={`pz-lostbtn ${l.status === 'lost' ? 'on' : ''}`} onClick={() => setStage(l.id, l.status === 'lost' ? 'contacted' : 'lost').then(() => openClient(l.id, true)).catch(() => {})}>{l.status === 'lost' ? 'Reactivar' : 'Perdido'}</button>
+        </div>
+        <div className="pz-quick">
+          {l.email && <button className="btn-primary" onClick={() => setModal('mail')}><span className="spark">✦</span>Correo</button>}
+          {wa && <a className="btn-ghost" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}
+          {l.phone && <a className="btn-ghost" href={`tel:${l.phone}`}>Llamar</a>}
+          <button className="btn-ghost" onClick={() => setModal('meet')}>Agendar</button>
+          <button className="btn-ghost" onClick={() => setModal('pay')}>Pago</button>
+          <button className="btn-ghost" onClick={() => setModal('inv')}>Factura</button>
+          <button className="btn-ghost" onClick={() => setModal('edit')}>Editar</button>
         </div>
       </header>
 
-      <div className="pz-stages">
-        {STAGES.map((s) => (
-          <button key={s} className={l.status === s ? 'on' : ''} style={{ ['--c' as string]: STAGE_COLOR[s] }} onClick={() => l.status !== s && setStage(l.id, s).then(() => openClient(l.id, true)).catch(() => {})}>{STAGE_ES[s]}</button>
-        ))}
-      </div>
-
-      <div className="pz-actions">
-        {l.email && <button onClick={() => setModal('mail')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg> Correo</button>}
-        {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /></svg> WhatsApp</a>}
-        {l.phone && <a href={`tel:${l.phone}`}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg> Llamar</a>}
-        <button onClick={() => setModal('meet')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg> Agendar</button>
-        <button onClick={() => setModal('pay')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><circle cx="12" cy="12" r="2.6" /></svg> Pago</button>
-        <button onClick={() => setModal('edit')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg> Editar</button>
-      </div>
-
-      <section className="pz-money3">
-        <div><span className="pz-cap">Valor</span><b className="mono">{money(value, c)}</b></div>
-        <div><span className="pz-cap">Cobrado</span><b className="mono gold">{money(paid, c)}</b></div>
-        <div><span className="pz-cap">Saldo</span><b className={`mono ${balance(l) ? 'pink' : ''}`}>{money(balance(l), c)}</b></div>
-        <div className="pz-bar"><i style={{ width: value ? Math.min(100, (paid / value) * 100) + '%' : 0 }} /></div>
-      </section>
-
       {/* 7 pestañas: cada una responde una pregunta distinta sobre el cliente. */}
-      <div className="pz-tabs">
+      <div className="tabs pz-tabs2">
         {([['sum', 'Resumen IA'], ['conv', `Conversaciones ${conv.length || ''}`], ['proj', 'Proyectos'], ['money', `Facturas y pagos ${d?.invoices.length || ''}`], ['files', `Archivos ${d?.files.length || ''}`], ['notes', `Notas ${notes.length || ''}`], ['time', 'Timeline']] as [Tab, string][]).map(([id, t]) => (
-          <button key={id} className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>{t}</button>
+          <button key={id} className={`tab ${tab === id ? 'active' : ''}`} onClick={() => setTab(id)}>{t}{tab === id && <motion.span layoutId="pz-tabline" className="tab-indicator" />}</button>
         ))}
       </div>
 
@@ -295,12 +322,13 @@ function AiSummary({ l }: { l: Lead }) {
     } catch (e) { fail(e) } finally { setBusy(false) }
   }
   return (
-    <section className="pz-read">
-      <span className="pz-spark">✦</span>
-      <div className="pz-grow">
-        <p>{read(l, health(l), meetings, emails)}</p>
-        {ai && <p className="pz-ai">{ai}</p>}
-        {!ai && <button className="pz-link" onClick={run} disabled={busy}>{busy ? 'PITTA está leyendo la ficha…' : 'Resumen completo con IA →'}</button>}
+    <section className="insight pz-insight">
+      <div className="insight-glow" />
+      <div className="insight-head"><span className="spark">✦</span> PITTA</div>
+      <div className="insight-text">{read(l, health(l), meetings, emails)}</div>
+      {ai && <p className="pz-ai">{ai}</p>}
+      <div className="insight-actions">
+        {!ai && <button className="btn-primary" onClick={run} disabled={busy}><span className="spark">✦</span>{busy ? 'Leyendo la ficha…' : 'Resumen completo con IA'}</button>}
       </div>
     </section>
   )

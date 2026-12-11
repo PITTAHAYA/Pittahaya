@@ -189,19 +189,60 @@ async function demoApi(p: Record<string, string>, method: string, _b?: unknown):
 }
 
 /** Voz gratis del navegador; el orbe pasa a 'speaking' mientras habla. */
+/* ---------------------------------------------------------------- voz (gratis, del navegador) */
+let voiceCache: SpeechSynthesisVoice | null = null
+if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voiceCache = null }
+function bestVoice(lang: 'es' | 'en') {
+  if (voiceCache && voiceCache.lang.startsWith(lang)) return voiceCache
+  const vs = speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang))
+  // Voces naturales primero (Google/Paulina/Mónica/Samantha), luego cualquiera del idioma.
+  const pref = lang === 'es' ? [/google.*(español|es-us|es-mx)/i, /paulina|m[oó]nica|marisol|sabina|helena/i, /es-(mx|us|419)/i] : [/google us/i, /samantha|ava|allison/i]
+  for (const re of pref) { const v = vs.find((x) => re.test(x.name) || re.test(x.lang)); if (v) return (voiceCache = v) }
+  return (voiceCache = vs[0] || null)
+}
+/** Desbloquea la voz dentro del clic (Safari/Chrome solo dejan hablar si empezó con un gesto). */
+export function primeVoice() { try { if ('speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u) } } catch { /* */ } }
 export function speak(text: string, lang: 'es' | 'en' = 'es') {
   if (!text || !('speechSynthesis' in window)) return
-  const u = new SpeechSynthesisUtterance(text.replace(/[*_#>`]/g, ''))
-  u.lang = lang === 'en' ? 'en-US' : 'es-ES'
-  u.onstart = () => set({ mood: 'speaking' }); u.onend = u.onerror = () => set({ mood: 'idle' })
-  speechSynthesis.cancel(); speechSynthesis.speak(u)
+  speechSynthesis.cancel()
+  // Chrome corta textos largos: hablamos por frases.
+  const parts = text.replace(/[*_#>`]/g, '').replace(/https?:\/\/\S+/g, '').match(/[^.!?¿¡\n]+[.!?]?/g)?.map((x) => x.trim()).filter(Boolean) || []
+  if (!parts.length) return
+  const v = bestVoice(lang)
+  parts.forEach((p, i) => {
+    const u = new SpeechSynthesisUtterance(p)
+    u.lang = v?.lang || (lang === 'en' ? 'en-US' : 'es-MX'); if (v) u.voice = v; u.rate = 1.02
+    if (i === 0) u.onstart = () => set({ mood: 'speaking' })
+    if (i === parts.length - 1) u.onend = u.onerror = () => set({ mood: 'idle' })
+    speechSynthesis.speak(u)
+  })
 }
-/** Dictado gratis del navegador. Devuelve false si el navegador no lo soporta. */
-export function listen(lang: 'es' | 'en', onText: (t: string) => void, onEnd?: () => void) {
+const MIC_ERR: Record<string, string> = {
+  'not-allowed': 'Permite el micrófono: toca el candado junto a la dirección y activa Micrófono.',
+  'service-not-allowed': 'El dictado está desactivado. En Mac/iPhone activa Dictado en Ajustes; o usa Chrome.',
+  'audio-capture': 'No encuentro un micrófono conectado.',
+  network: 'El dictado necesita internet y no pudo conectarse. Intenta otra vez.',
+  'no-speech': 'No te escuché. Toca el micrófono y habla enseguida.',
+  'language-not-supported': 'Tu navegador no tiene dictado en español.',
+}
+let activeRec: any = null
+/** Dictado gratis del navegador. Muestra lo que oye en vivo; avisa claro si algo falla. Devuelve false si no hay soporte. */
+export function listen(lang: 'es' | 'en', onText: (t: string) => void, onEnd?: () => void, onInterim?: (t: string) => void) {
   const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
   if (!SR) return false
-  const r = new SR(); r.lang = lang === 'en' ? 'en-US' : 'es-EC'; r.interimResults = false
-  r.onresult = (e: any) => onText(e.results[0][0].transcript); r.onend = () => onEnd?.(); r.start()
+  if (activeRec) { try { activeRec.stop() } catch { /* */ } activeRec = null; onEnd?.(); return true }
+  primeVoice()
+  const r = new SR(); activeRec = r
+  r.lang = lang === 'en' ? 'en-US' : 'es-MX'; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1
+  let final = '', sent = false
+  r.onresult = (e: any) => {
+    let interim = ''
+    for (let i = e.resultIndex; i < e.results.length; i++) { const t = e.results[i][0].transcript; if (e.results[i].isFinal) final += t; else interim += t }
+    onInterim?.((final + interim).trim())
+  }
+  r.onerror = (e: any) => { if (e.error !== 'aborted') toast(MIC_ERR[e.error] || 'El micrófono falló (' + e.error + ').', 'err') }
+  r.onend = () => { activeRec = null; if (!sent && final.trim()) { sent = true; onText(final.trim()) } onEnd?.() }
+  try { r.start() } catch { activeRec = null; toast('No pude abrir el micrófono. Intenta otra vez.', 'err'); return true }
   return true
 }
 /** Hora en Guayaquil (Juan trabaja en hora de Ecuador aunque viaje). */

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead , loadGcal, leadForEvent, connectGmail, toast, BOOKING_URL } from './data'
+import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead , loadGcal, leadForEvent, connectGmail, toast, BOOKING_URL , speak as speakOut, listen as dictate } from './data'
 import { LeadRow } from './LeadRow'
 import { localZoneName, wallIn } from './time'
 import { InboxCard } from './Inbox'
@@ -107,14 +107,12 @@ export function PittaView() {
     if (!text.trim() || busy) return
     setQ(''); setBusy(true)
     const say = await askPitta(text.trim()); setBusy(false)
-    if (speak && say && 'speechSynthesis' in window) { const u = new SpeechSynthesisUtterance(say); u.lang = 'es-ES'; speechSynthesis.cancel(); speechSynthesis.speak(u) }
+    if (speak && say) speakOut(say, 'es')
   }
   const listen = () => {
-    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
-    if (!SR) return alert('Tu navegador no tiene dictado por voz. Usa Chrome o Safari.')
-    const r = new SR(); r.lang = 'es-ES'; r.interimResults = false
-    r.onresult = (e: any) => { const t = e.results[0][0].transcript; setSpeak(true); send(t) }
-    r.onend = () => setListening(false); setListening(true); r.start()
+    if (listening) { dictate('es', () => {}); return }
+    const ok = dictate('es', (t) => { setSpeak(true); send(t) }, () => setListening(false), (t) => setQ(t))
+    if (!ok) toast('Este navegador no tiene dictado. Usa Chrome o Safari.', 'err'); else setListening(true)
   }
   const forgotten = leads.filter((l) => health(l) === 'risk').length
   return (
@@ -140,7 +138,7 @@ export function PittaView() {
         <div ref={end} />
       </div>
       <form className="pz-composer" onSubmit={(e) => { e.preventDefault(); send(q) }}>
-        <button type="button" className={`pz-mic ${listening ? 'on' : ''}`} onClick={listen} title="Hablar (gratis, voz del navegador)">🎙</button>
+        <button type="button" className={`pz-mic ${listening ? 'on' : ''}`} onClick={listen} title="Hablar (gratis, voz del navegador)" aria-pressed={listening}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg></button>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej: ¿quién no ha respondido mi propuesta? · agenda con Mario el viernes 10:00" />
         <label className="pz-dim" title="PITTA responde en voz alta"><input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> voz</label>
         <button className="pz-btn gold" disabled={busy}>Enviar</button>
