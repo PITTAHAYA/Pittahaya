@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react'
+import { FlowView, TaxPeriod } from './Money'
 import { addExpense, balance, cur, money, openClient, useP, type Country } from './data'
 
-type T = 'overview' | 'payments' | 'taxes' | 'expenses'
+type T = 'overview' | 'flow' | 'payments' | 'taxes' | 'expenses'
 
 /** Finanzas: ganancias, pagos, rentabilidad, impuestos y gastos — misma fuente que el CRM. */
 export function FinanceView() {
@@ -11,11 +12,12 @@ export function FinanceView() {
     <div className="pz-wrap">
       <div className="pz-pagehead">
         <div><div className="pz-cap">Finanzas</div><h1 className="serif">Tu dinero, en tiempo real</h1></div>
-        <div className="pz-seg">{([['overview', 'Rentabilidad'], ['payments', 'Pagos'], ['taxes', 'Impuestos'], ['expenses', 'Gastos']] as [T, string][]).map(([id, l]) => <button key={id} className={t === id ? 'on' : ''} onClick={() => setT(id)}>{l}</button>)}</div>
+        <div className="pz-seg">{([['overview', 'Rentabilidad'], ['flow', 'Flujo y proyección'], ['payments', 'Pagos'], ['taxes', 'Impuestos'], ['expenses', 'Gastos']] as [T, string][]).map(([id, l]) => <button key={id} className={t === id ? 'on' : ''} onClick={() => setT(id)}>{l}</button>)}</div>
       </div>
       {t === 'overview' && <Overview />}
+      {t === 'flow' && <FlowView />}
       {t === 'payments' && <Payments />}
-      {t === 'taxes' && <div className="pz-grid2">{countries.map((c) => <Tax key={c.code} c={c} />)}</div>}
+      {t === 'taxes' && <><TaxPeriod /><div className="pz-grid2">{countries.map((c) => <Tax key={c.code} c={c} />)}</div></>}
       {t === 'expenses' && <Expenses />}
     </div>
   )
@@ -156,7 +158,6 @@ function Tax({ c }: { c: Country }) {
       <Kv k={`${c.taxName} pagado en gastos`} v={money(c.taxPaid, c.currency)} />
       <Kv k="Retenciones" v={money(c.withholding, c.currency)} />
       <Kv k={<b>Neto a declarar</b>} v={<b style={{ color: col }}>{money(c.taxNet, c.currency)}</b>} />
-      <a className="pz-btn" style={{ marginTop: 14 }} href="/crm/#fiscal" target="_blank" rel="noopener">Ver periodo y declaración en el CRM</a>
     </div>
   )
 }

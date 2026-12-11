@@ -1753,6 +1753,22 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
     if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
+    // Datos financieros que el CRM no tiene en tablas: saldo de caja y clientes con pago mensual (MRR).
+    if (action === 'pitta-finance') {
+      if (req.crmRole !== 'admin') return res.status(403).json({ error: 'Solo Juan' });
+      const key = 'pitta_finance';
+      const { data: row } = await supabase.from('crm_settings').select('value').eq('key', key).maybeSingle();
+      const cur = (row && row.value) || { cash: null, cashAt: null, recurring: {} };
+      if (req.method === 'GET') return res.status(200).json(cur);
+      if (req.method === 'POST') {
+        const b = req.body || {}, next = { ...cur, recurring: { ...(cur.recurring || {}) } };
+        if (b.cash !== undefined) { const v = Number(b.cash); if (!Number.isFinite(v) || Math.abs(v) > 1e9) return res.status(400).json({ error: 'Saldo inválido' }); next.cash = Math.round(v * 100) / 100; next.cashAt = new Date().toISOString(); }
+        if (b.ruc9 !== undefined) { const d = String(b.ruc9).replace(/\D/g, '').slice(0, 1); next.ruc9 = d || null; }
+        if (b.lead_id !== undefined) { if (!isUuid(b.lead_id)) return res.status(400).json({ error: 'id' }); const v = Number(b.monthly) || 0; if (v > 0 && v < 1e7) next.recurring[b.lead_id] = Math.round(v * 100) / 100; else delete next.recurring[b.lead_id]; }
+        await supabase.from('crm_settings').upsert({ key, value: next, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+        return res.status(200).json(next);
+      }
+    }
     if (action && action.startsWith('gmail-')) {
       if (req.crmRole !== 'admin') return res.status(403).json({ error: 'Solo Juan' });
       const gm = require('../lib/gmail.js');
