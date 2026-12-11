@@ -80,32 +80,32 @@ function MonthChart({ months }: { months: { label: string; revenue: number; expe
   if (!months.length) return <p className="pz-dim">Sin datos todavía.</p>
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="pz-chart" onMouseLeave={() => setHov(null)}>
-      <defs><linearGradient id="gRev" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#e8c97a" /><stop offset="1" stopColor="#c9943a" stopOpacity=".5" /></linearGradient></defs>
-      {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={P} x2={W - P} y1={y(min + (max - min) * f)} y2={y(min + (max - min) * f)} stroke="rgba(246,239,230,.06)" />)}
-      <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="rgba(246,239,230,.2)" />
+      <defs><linearGradient id="gRev" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#ffc56b" /><stop offset="1" stopColor="#ff4fa3" stopOpacity=".5" /></linearGradient></defs>
+      {[0.25, 0.5, 0.75, 1].map((f) => <line key={f} x1={P} x2={W - P} y1={y(min + (max - min) * f)} y2={y(min + (max - min) * f)} stroke="rgba(244,241,248,.06)" />)}
+      <line x1={P} x2={W - P} y1={y(0)} y2={y(0)} stroke="rgba(244,241,248,.2)" />
       {months.map((m, i) => (
         <g key={m.label + i} onMouseEnter={() => setHov(i)}>
-          <rect x={P + bw * i} y={0} width={bw} height={H} fill={hov === i ? 'rgba(246,239,230,.04)' : 'transparent'} />
+          <rect x={P + bw * i} y={0} width={bw} height={H} fill={hov === i ? 'rgba(244,241,248,.04)' : 'transparent'} />
           <rect x={P + bw * i + bw * 0.18} y={y(m.revenue)} width={bw * 0.3} height={Math.max(0, y(0) - y(m.revenue))} rx={3} fill="url(#gRev)" />
-          <rect x={P + bw * i + bw * 0.52} y={y(m.expenses)} width={bw * 0.3} height={Math.max(0, y(0) - y(m.expenses))} rx={3} fill="#e83487" opacity={0.75} />
-          <text x={P + bw * i + bw / 2} y={H - 10} textAnchor="middle" fill="rgba(246,239,230,.5)" fontSize="12">{m.label}</text>
+          <rect x={P + bw * i + bw * 0.52} y={y(m.expenses)} width={bw * 0.3} height={Math.max(0, y(0) - y(m.expenses))} rx={3} fill="#ff2e7e" opacity={0.75} />
+          <text x={P + bw * i + bw / 2} y={H - 10} textAnchor="middle" fill="rgba(244,241,248,.5)" fontSize="12">{m.label}</text>
         </g>
       ))}
-      <path d={line} fill="none" stroke="#8fd18a" strokeWidth={2.5} />
-      {months.map((m, i) => <circle key={i} cx={P + bw * i + bw / 2} cy={y(m.profit)} r={hov === i ? 5 : 3} fill="#8fd18a" />)}
+      <path d={line} fill="none" stroke="#3df5ff" strokeWidth={2.5} />
+      {months.map((m, i) => <circle key={i} cx={P + bw * i + bw / 2} cy={y(m.profit)} r={hov === i ? 5 : 3} fill="#3df5ff" />)}
       {hov !== null && (
         <g transform={`translate(${Math.min(W - 190, P + bw * hov + bw / 2 + 8)},${18})`}>
-          <rect width="180" height="74" rx="10" fill="rgba(10,8,10,.92)" stroke="rgba(232,201,122,.3)" />
-          <text x="12" y="20" fill="#f6efe6" fontSize="13" fontWeight="600">{months[hov].label}</text>
-          <text x="12" y="38" fill="#e8c97a" fontSize="12">Ingresos {money(months[hov].revenue)}</text>
-          <text x="12" y="53" fill="#f08bb8" fontSize="12">Gastos {money(months[hov].expenses)}</text>
-          <text x="12" y="68" fill="#8fd18a" fontSize="12">Ganancia {money(months[hov].profit)}</text>
+          <rect width="180" height="74" rx="10" fill="rgba(14,15,26,.92)" stroke="rgba(255,255,255,.08)" />
+          <text x="12" y="20" fill="#f4f1f8" fontSize="13" fontWeight="600">{months[hov].label}</text>
+          <text x="12" y="38" fill="#ffc56b" fontSize="12">Ingresos {money(months[hov].revenue)}</text>
+          <text x="12" y="53" fill="#ff4fa3" fontSize="12">Gastos {money(months[hov].expenses)}</text>
+          <text x="12" y="68" fill="#3df5ff" fontSize="12">Ganancia {money(months[hov].profit)}</text>
         </g>
       )}
-      <g transform={`translate(${W - P - 260},6)`} fontSize="12" fill="rgba(246,239,230,.6)">
-        <rect width="10" height="10" fill="#e8c97a" rx="2" /><text x="16" y="9">Ingresos</text>
-        <rect x="90" width="10" height="10" fill="#e83487" rx="2" /><text x="106" y="9">Gastos</text>
-        <rect x="170" y="4" width="14" height="3" fill="#8fd18a" /><text x="190" y="9">Ganancia</text>
+      <g transform={`translate(${W - P - 260},6)`} fontSize="12" fill="rgba(244,241,248,.6)">
+        <rect width="10" height="10" fill="#ffc56b" rx="2" /><text x="16" y="9">Ingresos</text>
+        <rect x="90" width="10" height="10" fill="#ff2e7e" rx="2" /><text x="106" y="9">Gastos</text>
+        <rect x="170" y="4" width="14" height="3" fill="#3df5ff" /><text x="190" y="9">Ganancia</text>
       </g>
     </svg>
   )
@@ -140,11 +140,11 @@ function Payments() {
 }
 
 function Tax({ c }: { c: Country }) {
-  const col = c.zone === 'over' ? '#e83487' : c.zone === 'warning' ? '#e8c97a' : '#8fd18a'
+  const col = c.zone === 'over' ? '#ff2e7e' : c.zone === 'warning' ? '#ffc56b' : '#3df5ff'
   const rate = c.taxRate < 1 ? Math.round(c.taxRate * 100) : c.taxRate
   return (
     <div className="pz-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}><b className="serif" style={{ fontSize: 22 }}>{c.flag} {c.name}</b><span className="pz-cap" style={{ color: c.registered ? '#8fd18a' : '#e8c97a' }}>{c.registered ? 'Registrado' : 'Sin registro'}</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><b className="serif" style={{ fontSize: 22 }}>{c.flag} {c.name}</b><span className="pz-cap" style={{ color: c.registered ? '#3df5ff' : '#ffc56b' }}>{c.registered ? 'Registrado' : 'Sin registro'}</span></div>
       {c.threshold > 0 && (
         <div style={{ margin: '14px 0' }}>
           <div className="pz-dim">Umbral de registro de {c.taxName} (12 meses)</div>
@@ -185,7 +185,7 @@ function Expenses() {
           <button className="pz-btn gold">Guardar gasto</button>
         </form>
         <div className="pz-cap" style={{ marginTop: 18 }}>En qué se va tu dinero</div>
-        {byCat.map(([k, v]) => <div key={k} className="pz-hbar"><span>{k}</span><i style={{ width: (v / (byCat[0][1] || 1)) * 100 + '%', background: '#e83487' }} /><b className="mono">{money(v)}</b></div>)}
+        {byCat.map(([k, v]) => <div key={k} className="pz-hbar"><span>{k}</span><i style={{ width: (v / (byCat[0][1] || 1)) * 100 + '%', background: '#ff2e7e' }} /><b className="mono">{money(v)}</b></div>)}
       </div>
       <div className="pz-card">
         <div className="pz-cap">Historial</div>

@@ -397,3 +397,12 @@ button:disabled { opacity: 0.45; cursor: default; }
 
 /* recording mode: slightly cleaner chrome */
 .recording .brand-by, .recording .keys { opacity: 0; }
+
+/* PITTA OS: barra única (universo + sistema). Sin kbd para que nada se pise. */
+.mode-switch.live .mode-btn { padding-left: .85rem; padding-right: .85rem; }
+.mode-sep { width: 1px; align-self: stretch; margin: .35rem .25rem; background: var(--line); }
+.mode-btn.pz-on { background: rgba(255,79,163,.16); color: var(--text); box-shadow: inset 0 0 0 1px rgba(255,79,163,.35); }
+.mode-switch.live { left: 17rem; transform: none; }
+.mode-switch.live .mode-btn { padding-left: .7rem; padding-right: .7rem; }
+.app.live .search-pill > span, .app.live .search-pill > kbd { display: none; } /* ⌘K sigue funcionando; libera espacio para la barra */
+@media (max-width: 1280px) { .mode-switch.live .mode-label { font-size: 12px; } .mode-switch.live { left: 13.5rem; } }

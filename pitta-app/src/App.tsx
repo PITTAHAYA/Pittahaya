@@ -7,6 +7,7 @@ import { LIVE, loadLiveClients } from './live/bridge'
 import { startSync } from './live/sync'
 import { PowerSwitch } from './live/Power'
 import { PittaLayer } from './pz/Layer'
+import { PittaPresence } from './pz/Presence'
 import { loadFiscal, useFiscal } from './live/fiscal'
 import { resetSim } from './lib/sim'
 import { initAudio, play, setMuted } from './lib/audio'
@@ -124,7 +125,7 @@ export default function App() {
 
   const ready = fonts && probed && sceneReady
   return (
-    <div className={`app ${recording ? 'is-recording' : ''} ${autopilot ? 'is-autopilot' : ''}`}>
+    <div className={`app ${LIVE ? 'live' : ''} ${recording ? 'is-recording' : ''} ${autopilot ? 'is-autopilot' : ''}`}>
       {fonts && (
         <ErrorBoundary name="scene" fallback="scene">
           <Scene onReady={onReady} />
@@ -134,6 +135,7 @@ export default function App() {
         <HUD />
         <PowerSwitch />
         {LIVE && <PittaLayer />}
+        {LIVE && <PittaPresence />}
       </ErrorBoundary>
       {!LIVE && <TimeMachine />}
       <Tooltip />

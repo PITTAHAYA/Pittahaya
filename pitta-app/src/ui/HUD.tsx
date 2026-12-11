@@ -1,4 +1,4 @@
-import { PittaNav } from '../pz/Layer'
+import { PZ_NAV } from '../pz/Layer'
 import { useP } from '../pz/data'
 import { LIVE, liveLeads, liveTotals } from '../live/bridge'
 import { useFiscal } from '../live/fiscal'
@@ -47,23 +47,33 @@ function ModeSwitch() {
     btn.appendChild(ind)
     Flip.from(state, { duration: 0.7, ease: 'expo.out', absolute: true })
   }, [view])
+  const pzView = useP((s) => s.view)
+  // En PITTA OS: Mundo (galaxia), Pipeline y Hoy son vistas del universo; el resto son secciones del sistema.
+  const modes = LIVE ? MODES.filter((m) => m.id !== 'world') : MODES
   return (
-    <div className="mode-switch glass">
-      {MODES.map((m) => (
+    <div className={`mode-switch glass ${LIVE ? 'live' : ''}`}>
+      {modes.map((m) => (
         <button
           key={m.id}
           ref={(el) => (buttons.current[m.id] = el)}
-          className={`mode-btn ${view === m.id ? 'active' : ''}`}
+          className={`mode-btn ${view === m.id && pzView === 'world' ? 'active' : ''}`}
           data-magnetic
           data-autopilot={`mode-${m.id}`}
           onClick={() => {
             play('click')
+            if (LIVE) useP.setState({ view: 'world', selected: null })
             setView(m.id)
           }}
         >
-          <span className="mode-label">{t[m.label]}</span>
-          <kbd>{m.key}</kbd>
+          <span className="mode-label">{LIVE && m.id === 'galaxy' ? 'Mundo' : LIVE && m.id === 'focus' ? 'Hoy' : t[m.label]}</span>
+          {!LIVE && <kbd>{m.key}</kbd>}
           {m.id === 'galaxy' && <div ref={indicator} className="mode-indicator" />}
+        </button>
+      ))}
+      {LIVE && <span className="mode-sep" />}
+      {LIVE && PZ_NAV.map((n) => (
+        <button key={n.id} className={`mode-btn ${pzView === n.id ? 'active pz-on' : ''}`} data-magnetic onClick={() => { play('click'); useP.setState({ view: pzView === n.id ? 'world' : n.id, selected: null }) }}>
+          <span className="mode-label">{n.label}</span>
         </button>
       ))}
     </div>
@@ -86,7 +96,6 @@ function TopBar() {
         <span className="brand-by">{t.byPittahaya}</span>
       </button>
       <ModeSwitch />
-      {LIVE && <PittaNav />}
       <div className="top-right">
         {recording && !autopilot && (
           <div className="rec-badge">

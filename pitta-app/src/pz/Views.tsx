@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead } from './data'
-import { LeadRow } from './App'
+import { LeadRow } from './LeadRow'
 
 /* ------------------------------------------------------------------ AGENDA */
 export function AgendaView() {

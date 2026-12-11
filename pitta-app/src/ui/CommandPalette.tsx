@@ -240,7 +240,7 @@ function Palette() {
                 e.preventDefault()
                 setSel((s) => Math.max(0, s - 1))
                 play('tick')
-              } else if (e.key === 'Enter') run(results[sel])
+              } else if (e.key === 'Enter') { if (LIVE && q.trim() && (!results.length || /^(pitta|agenda|escr[ií]bele|qui[eé]n|qu[eé]|cu[aá]nto|who|what|schedule|email)\b/i.test(q.trim()))) { set({ paletteOpen: false }); import('../pz/data').then((d) => d.askPitta(q.trim(), lang === 'en' ? 'en' : 'es')) } else run(results[sel]) }
               else if (e.key === 'Escape') {
                 close()
                 if (previewed.current && !getState().selectedId) director.home()
@@ -265,7 +265,7 @@ function Palette() {
               {i === sel && <kbd>↵</kbd>}
             </motion.button>
           ))}
-          {results.length === 0 && <div className="palette-empty">{t.paletteEmpty}</div>}
+          {results.length === 0 && <div className="palette-empty">{LIVE && q.trim() ? `↵  ${lang === 'en' ? 'Ask PITTA' : 'Pedírselo a PITTA'}: “${q.trim()}”` : t.paletteEmpty}</div>}
         </div>
       </motion.div>
     </motion.div>

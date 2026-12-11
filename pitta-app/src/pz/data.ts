@@ -1,3 +1,4 @@
+import { T } from '../design-tokens'
 /**
  * PITTA · capa de datos. Una sola fuente: /api/crm (la misma del CRM).
  * En modo demo (crm_demo=1 o fuera de /crm/) usa una muestra local y no escribe nada.
@@ -8,7 +9,7 @@ export type Lead = Record<string, any> & { id: string; name: string; status: Sta
 export type Stage = 'new' | 'contacted' | 'qualified' | 'proposal_sent' | 'won' | 'lost'
 export const STAGES: Stage[] = ['new', 'contacted', 'qualified', 'proposal_sent', 'won', 'lost']
 export const STAGE_ES: Record<Stage, string> = { new: 'Nuevo', contacted: 'Contactado', qualified: 'Calificado', proposal_sent: 'Propuesta', won: 'Ganado', lost: 'Perdido' }
-export const STAGE_COLOR: Record<Stage, string> = { new: '#e8c97a', contacted: '#c9943a', qualified: '#f08bb8', proposal_sent: '#e83487', won: '#7fd39a', lost: '#6b6470' }
+export const STAGE_COLOR: Record<Stage, string> = { new: T.cyan, contacted: T.violet, qualified: T.pink, proposal_sent: T.magenta, won: T.gold, lost: T.faint }
 export type Meeting = { id: string; lead_id: string; title: string; due_date: string | null; lead: Lead | null }
 export type Country = { code: string; name: string; flag: string; currency: string; taxName: string; taxRate: number; registered: boolean; threshold: number; thresholdPct: number; thresholdRemaining: number; zone: string
   revenueCollected: number; yearRevenue: number; rolling12Revenue: number; revenueThisMonth: number; pipelineValue: number; outstanding: number
@@ -45,9 +46,9 @@ export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
 type S = {
   view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
   loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null
-  chat: Msg[]; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
+  chat: Msg[]; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
 }
-export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], toasts: [], search: false }))
+export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], mood: 'idle', toasts: [], search: false }))
 const set = useP.setState
 let tid = 0
 export function toast(text: string, tone: 'ok' | 'err' = 'ok') {
@@ -105,15 +106,15 @@ export const addExpense = (b: Record<string, unknown>) => act(() => api({ action
 export const createLead = (b: Record<string, unknown>) => act(() => api({ action: 'create-lead' }, 'POST', b), '✓ Cliente creado')
 export async function setAi(on: boolean) { try { const r = await api({ action: 'pitta-power' }, 'POST', { on }); set({ aiOn: !!r.on }); toast(r.on ? 'PITTA despierta' : 'PITTA dormida · sin gasto') } catch (e) { fail(e) } }
 
-export async function askPitta(text: string) {
-  set((s) => ({ chat: [...s.chat, { who: 'me', text }] }))
+export async function askPitta(text: string, lang: 'es' | 'en' = 'es') {
+  set((s) => ({ chat: [...s.chat, { who: 'me', text }], mood: 'thinking' }))
   try {
-    const r = await api({ action: 'pitta-command' }, 'POST', { q: text, lang: 'es' })
+    const r = await api({ action: 'pitta-command' }, 'POST', { q: text, lang })
     set((s) => ({ chat: [...s.chat, { who: 'pitta', text: r.say || '…', pending: r.pending, links: r.links }] }))
     if (r.action?.type === 'open' && r.lead?.id) { set({ selected: r.lead.id }); openClient(r.lead.id) }
     if (r.did?.length || r.agent) loadAll().catch(() => {})
     return r.say as string
-  } catch (e) { fail(e); return '' }
+  } catch (e) { fail(e); return '' } finally { if (useP.getState().mood === 'thinking') set({ mood: 'idle' }) }
 }
 export async function approve(p: Pending, yes: boolean) {
   try { const r = await api({ action: 'pitta-approve' }, 'POST', { id: p.id, approve: yes }); toast(yes ? (r.ok === false ? 'No se pudo enviar' : '✉ Enviado') : 'Descartado'); set((s) => ({ chat: s.chat.map((m) => ({ ...m, pending: m.pending?.filter((x) => x.id !== p.id) })) })); loadAll() } catch (e) { fail(e) }
@@ -173,3 +174,22 @@ async function demoApi(p: Record<string, string>, method: string, _b?: unknown):
     default: return {}
   }
 }
+
+/** Voz gratis del navegador; el orbe pasa a 'speaking' mientras habla. */
+export function speak(text: string, lang: 'es' | 'en' = 'es') {
+  if (!text || !('speechSynthesis' in window)) return
+  const u = new SpeechSynthesisUtterance(text.replace(/[*_#>`]/g, ''))
+  u.lang = lang === 'en' ? 'en-US' : 'es-ES'
+  u.onstart = () => set({ mood: 'speaking' }); u.onend = u.onerror = () => set({ mood: 'idle' })
+  speechSynthesis.cancel(); speechSynthesis.speak(u)
+}
+/** Dictado gratis del navegador. Devuelve false si el navegador no lo soporta. */
+export function listen(lang: 'es' | 'en', onText: (t: string) => void, onEnd?: () => void) {
+  const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition
+  if (!SR) return false
+  const r = new SR(); r.lang = lang === 'en' ? 'en-US' : 'es-EC'; r.interimResults = false
+  r.onresult = (e: any) => onText(e.results[0][0].transcript); r.onend = () => onEnd?.(); r.start()
+  return true
+}
+/** Hora en Guayaquil (Juan trabaja en hora de Ecuador aunque viaje). */
+export const guayaquilHour = () => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Guayaquil' }).format(new Date()))
