@@ -6,6 +6,8 @@ import { probeAssets } from './lib/assets'
 import { LIVE, loadLiveClients } from './live/bridge'
 import { startSync } from './live/sync'
 import { PowerSwitch } from './live/Power'
+import { Treasury } from './live/Treasury'
+import { loadFiscal, useFiscal } from './live/fiscal'
 import { resetSim } from './lib/sim'
 import { initAudio, play, setMuted } from './lib/audio'
 import { Scene } from './three/Scene'
@@ -40,7 +42,7 @@ export default function App() {
   useEffect(() => {
     loadFonts().then(() => setFonts(true))
     const live = LIVE
-      ? loadLiveClients().then((clients) => { resetSim(); useStore.setState({ clients, tasksDone: [], simDays: 0 }); startSync() }).catch((e) => useStore.getState().toast('⚠ ' + String(e?.message || e).slice(0, 80), 'red'))
+      ? loadLiveClients().then((clients) => { resetSim(); useStore.setState({ clients, tasksDone: [], simDays: 0 }); startSync(); loadFiscal().catch(() => {}); setInterval(() => loadFiscal().catch(() => {}), 60000); if (localStorage.getItem('pitta-sound') !== '1') { setMuted(true); useStore.setState({ muted: true }) } }).catch((e) => useStore.getState().toast('⚠ ' + String(e?.message || e).slice(0, 80), 'red'))
       : Promise.resolve()
     live.finally(() => probeAssets().finally(() => setProbed(true)))
     initAudio().then(() => setMuted(useStore.getState().muted))
@@ -68,18 +70,20 @@ export default function App() {
       // Shift+R: restore the exact initial demo state, without reloading
       if (k === 'r' && e.shiftKey) return LIVE ? location.reload() : resetDemoAll()
       // keys that always work (also during the boot and autopilot)
-      if (k === 'r') return toggleRecording()
+      if (k === 'r' && !LIVE) return toggleRecording()
       if (k === 'f') return toggleFullscreen()
-      if (k === 's') return toggleSlowmo()
+      if (k === 's' && !LIVE) return toggleSlowmo()
+      if (k === '$' && LIVE) return useFiscal.setState({ open: !useFiscal.getState().open })
       if (k === 'm') {
         setMuted(!s.muted)
         s.set({ muted: !s.muted })
+        if (LIVE) localStorage.setItem('pitta-sound', s.muted ? '1' : '0')
         return
       }
       if (k === 'd' && !LIVE) return startAutopilot()
       if (k === 'v' && !LIVE) return startReel()
       if (k === 'l') return toggleLang()
-      if (k === 'c') {
+      if (k === 'c' && !LIVE) {
         s.set({ captions: !s.captions })
         s.toast(s.captions ? tr().captionsOff : tr().captionsOn, 'cyan')
         return
@@ -129,6 +133,7 @@ export default function App() {
       <ErrorBoundary name="hud">
         <HUD />
         <PowerSwitch />
+        <Treasury />
       </ErrorBoundary>
       {!LIVE && <TimeMachine />}
       <Tooltip />

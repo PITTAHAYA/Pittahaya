@@ -1,3 +1,4 @@
+import { useFiscal } from '../live/fiscal'
 import { LIVE, liveTotals } from '../live/bridge'
 import type { Client } from '../data/types'
 import { OPEN_STAGES } from '../data/types'
@@ -15,6 +16,7 @@ export const needsAttention = (clients: Client[]) => clients.filter(isCold).sort
 export const topByValue = (clients: Client[]) => clients.filter(isOpen).sort((a, b) => b.value - a.value)
 
 export function pipelineValue(clients: Client[], month: number | null = null) {
+  if (LIVE && month === null) { const c = useFiscal.getState().countries; if (c.length) return c.reduce((a, x) => a + x.pipelineValue, 0) }
   if (month === null) return clients.filter(isOpen).reduce((s, c) => s + c.value, 0)
   return clients.reduce((s, c) => {
     const st = stageAt(c, month)

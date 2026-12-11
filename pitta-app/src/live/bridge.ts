@@ -87,11 +87,10 @@ export function leadToClient(l: Lead, i: number): Client {
 /** Totales reales del negocio (todos los leads, no solo los planetas). */
 export const liveTotals = { wonMonth: 0, ytd: 0, collected: 0, won: 0, lost: 0, fresh: 0 }
 
-export async function loadLiveClients(): Promise<Client[]> {
-  const { leads } = await crm({ action: 'leads', limit: '500', offset: '0', sort: 'created_at', order: 'desc' })
+export function computeTotals() {
   const now = new Date(), y = now.getFullYear(), mo = now.getMonth()
   const t = { wonMonth: 0, ytd: 0, collected: 0, won: 0, lost: 0, fresh: 0 }
-  for (const l of leads as Lead[]) {
+  for (const l of liveLeads.values()) {
     const d = new Date(l.updated_at || l.created_at), v = Number(l.deal_value) || 0
     if (l.status === 'won') { t.won++; if (d.getFullYear() === y) { t.ytd += v; if (d.getMonth() === mo) t.wonMonth += v } }
     if (l.status === 'lost') t.lost++
@@ -99,6 +98,12 @@ export async function loadLiveClients(): Promise<Client[]> {
     t.collected += Number(l.amount_paid) || 0
   }
   Object.assign(liveTotals, t)
+}
+
+export async function loadLiveClients(): Promise<Client[]> {
+  const { leads } = await crm({ action: 'leads', limit: '500', offset: '0', sort: 'created_at', order: 'desc' })
+  for (const l of leads as Lead[]) liveLeads.set(String(l.id), l)
+  computeTotals()
   const rank = (l: Lead) => (l.status === 'lost' ? 3 : l.status === 'won' ? 1 : 0)
   const list = (leads as Lead[]).filter((l) => l.status !== 'lost').sort((a, b) => rank(a) - rank(b) || (Number(b.deal_value) || 0) - (Number(a.deal_value) || 0)).slice(0, MAX_PLANETS - 2)
   return list.map(leadToClient)

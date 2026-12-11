@@ -4,7 +4,8 @@
  */
 import type { Client } from '../data/types'
 import { useStore } from '../store/useStore'
-import { crm, LIVE, stageToCrm } from './bridge'
+import { computeTotals, crm, liveLeads, LIVE, stageToCrm } from './bridge'
+import { loadFiscal } from './fiscal'
 
 const FROM_SERVER = /^(rn|rt|re|rf|nf|tm|tn|te|tc)-/
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -24,7 +25,7 @@ export function startSync() {
       const p = prev.get(id)
       if (!p) { if (!UUID.test(id)) createRemote(c); continue }
       if (!UUID.test(id)) continue
-      if (p.stage !== c.stage) crm({ action: 'lead', id }, 'PATCH', { status: stageToCrm(c.stage) }).then(() => ok('✓ ' + c.first + ' → CRM')).catch(fail)
+      if (p.stage !== c.stage) { const l = liveLeads.get(id); if (l) { l.status = stageToCrm(c.stage); l.updated_at = new Date().toISOString(); computeTotals() } crm({ action: 'lead', id }, 'PATCH', { status: stageToCrm(c.stage) }).then(() => { ok('✓ ' + c.first + ' → CRM'); loadFiscal().catch(() => {}) }).catch(fail) }
       if (c.notes.length > p.notes.length) {
         const known = new Set(p.notes.map((n) => n.id))
         c.notes.filter((n) => !known.has(n.id) && !FROM_SERVER.test(n.id)).forEach((n) => crm({ action: 'note', id }, 'POST', { content: n.text, author: 'Juan (PITTA)' }).catch(fail))

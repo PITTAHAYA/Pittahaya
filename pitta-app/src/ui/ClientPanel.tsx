@@ -315,7 +315,7 @@ function LiveFinance({ c }: { c: Client }) {
     try {
       const { crm } = await import('../live/bridge')
       await crm({ action: 'lead', id: c.id }, 'PATCH', { amount_paid: total, payment_status: total >= value && value > 0 ? 'paid' : 'partial' })
-      liveLeads.set(c.id, { ...l, amount_paid: total })
+      liveLeads.set(c.id, { ...l, amount_paid: total }); import('../live/fiscal').then((f) => f.loadFiscal())
       useStore.getState().addNote(c.id, (es ? 'Pago registrado: ' : 'Payment logged: ') + fmtMoney(n) + ' ' + cur)
       toast((es ? '✓ Pago registrado · ' : '✓ Payment logged · ') + fmtMoney(n), 'gold')
     } catch (e) { toast('⚠ ' + String((e as Error).message).slice(0, 80), 'red') }

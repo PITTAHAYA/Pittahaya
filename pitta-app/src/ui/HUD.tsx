@@ -1,3 +1,5 @@
+import { LIVE, liveLeads, liveTotals } from '../live/bridge'
+import { useFiscal } from '../live/fiscal'
 import { gsap } from 'gsap'
 import { Flip } from 'gsap/Flip'
 import { AnimatePresence, motion, useAnimationControls } from 'framer-motion'
@@ -132,9 +134,14 @@ function TopBar() {
         <button className="icon-btn glass help-btn" data-magnetic onClick={() => set({ modal: { kind: 'help' } })} title={`${t.help} (?)`} aria-label={t.help}>
           <span className="mono">?</span>
         </button>
-        <button className="icon-btn glass" data-magnetic onClick={toggleRecording} title={t.recordTitle}>
+        {LIVE && (
+          <button className="icon-btn glass" data-magnetic onClick={() => useFiscal.setState({ open: true })} title={(lang === 'es' ? 'Tesoro' : 'Treasury') + ' ($)'} aria-label="Tesoro" style={{ color: '#f5c77e' }}>
+            <span className="mono" style={{ fontSize: 16 }}>$</span>
+          </button>
+        )}
+        {!LIVE && <button className="icon-btn glass" data-magnetic onClick={toggleRecording} title={t.recordTitle}>
           <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="1.6" /><circle cx="12" cy="12" r="4" fill={recording ? '#FF2E7E' : 'currentColor'} /></svg>
-        </button>
+        </button>}
         <div className="user-chip glass">
           <Avatar client={{ id: 'valentina', hue: 335, name: USER.name, initial: 'V' }} size={30} />
           <div>
@@ -232,7 +239,64 @@ function Sparkline() {
   )
 }
 
+/** Por cobrar (real) en lugar del pulso decorativo. */
+function OwedCard() {
+  const lang = useLang(); const es = lang === 'es'
+  const countries = useFiscal((s) => s.countries)
+  const owed = countries.reduce((a, c) => a + c.outstanding, 0)
+  const tax = countries.filter((c) => c.threshold > 0).sort((a, b) => b.thresholdPct - a.thresholdPct)[0]
+  return (
+    <button className="kpi glass" data-magnetic onClick={() => useFiscal.setState({ open: true })} style={{ textAlign: 'left', cursor: 'pointer' }}>
+      <div className="kpi-label"><span className="live-dot" /> {es ? 'POR COBRAR' : 'RECEIVABLE'}</div>
+      <CountUp className="kpi-value mono" value={owed} format={(v) => fmtMoney(v)} duration={0.9} />
+      <div className="kpi-sub">{tax ? `${tax.flag} ${tax.taxName}: ${tax.thresholdPct}% ${es ? 'del umbral' : 'of threshold'}` : es ? 'Abrir Tesoro →' : 'Open Treasury →'}</div>
+    </button>
+  )
+}
+
+function LiveKpis() {
+  const lang = useLang(); const es = lang === 'es'
+  const clients = useStore((s) => s.clients)
+  const countries = useFiscal((s) => s.countries)
+  const tot = (k: 'revenueThisMonth' | 'yearRevenue' | 'pipelineValue') => countries.reduce((a, c) => a + c[k], 0)
+  const open = [...liveLeads.values()].filter((l) => !['won', 'lost'].includes(l.status)).length
+  const n = liveTotals.won + liveTotals.lost, rate = n ? (liveTotals.won / n) * 100 : 0
+  const k = kpis(clients)
+  const t = useT()
+  return (
+    <div className="kpi-col left">
+      <button className="kpi glass kpi-revenue" data-revenue-target data-magnetic onClick={() => useFiscal.setState({ open: true })} style={{ textAlign: 'left', cursor: 'pointer' }}>
+        <div className="kpi-label">{es ? 'COBRADO · 30 DÍAS' : 'COLLECTED · 30 DAYS'}</div>
+        <CountUp className="kpi-value gold mono" value={tot('revenueThisMonth')} format={(v) => fmtMoney(v)} duration={1.2} />
+        <div className="kpi-sub">{es ? 'En el año' : 'This year'} <span className="mono">{fmtMoney(tot('yearRevenue'), true)}</span></div>
+      </button>
+      <div className="kpi glass">
+        <div className="kpi-label">{es ? 'EN NEGOCIACIÓN' : 'PIPELINE'}</div>
+        <CountUp className="kpi-value mono" value={tot('pipelineValue')} format={(v) => fmtMoney(v)} duration={0.9} />
+        <div className="kpi-sub">{open} {es ? 'abiertos' : 'open'}</div>
+      </div>
+      <div className="kpi glass">
+        <div className="kpi-label">{t.winRate}</div>
+        <CountUp className="kpi-value mono" value={rate} format={(v) => (n ? `${v.toFixed(0)}%` : '—')} />
+        <div className="kpi-sub">{liveTotals.won} {es ? 'ganados' : 'won'} · {liveTotals.lost} {es ? 'perdidos' : 'lost'}</div>
+      </div>
+      <button className="kpi glass kpi-risk" data-magnetic onClick={() => showAtRisk()}>
+        <div className="kpi-label"><span className="risk-dot" /> {t.clientsAtRisk}</div>
+        <div className="kpi-row">
+          <CountUp className="kpi-value mono red" value={k.atRisk} format={(v) => `${Math.round(v)}`} duration={0.8} />
+          <CountUp className="kpi-side mono" value={k.exposed} format={(v) => t.exposed(fmtMoney(v, true))} duration={0.8} />
+        </div>
+        <div className="kpi-sub">{t.coolingCount(k.cooling)}</div>
+      </button>
+    </div>
+  )
+}
+
 function KpiColumn() {
+  return LIVE ? <LiveKpis /> : <DemoKpis />
+}
+
+function DemoKpis() {
   const t = useT()
   const clients = useStore((s) => s.clients)
   const tm = useStore((s) => s.timeMonth)
@@ -304,7 +368,7 @@ function KpiColumn() {
 function RightColumn() {
   return (
     <div className="kpi-col right">
-      <Sparkline />
+      {LIVE ? <OwedCard /> : <Sparkline />}
       <AlertsCard />
     </div>
   )
@@ -500,7 +564,7 @@ export function HUD() {
       <WorldOverlay />
       <FocusOverlay />
       <Toasts />
-      {!recording && <Shortcuts />}
+      {!recording && !LIVE && <Shortcuts />}
     </div>
   )
 }

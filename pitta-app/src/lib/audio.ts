@@ -1,3 +1,4 @@
+import { LIVE } from '../live/bridge'
 import { Howl, Howler } from 'howler'
 import { time } from './time'
 
@@ -182,6 +183,7 @@ export function play(name: SoundName, opts: { rate?: number; volume?: number; th
 let droneWanted = false
 
 export function startDrone() {
+  if (LIVE) return
   droneWanted = true
   if (!drone || drone.playing() || !audioRunning()) return
   drone.play()

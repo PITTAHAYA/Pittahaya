@@ -106,6 +106,7 @@ function Palette() {
 
   const close = () => set({ paletteOpen: false })
 
+  const DEMO_ONLY = new Set(['time', 'reel', 'autopilot', 'record', 'slow', 'end', 'reset', 'intro', 'revenue'])
   const commands = useMemo<Cmd[]>(
     () => [
       // keywords carry both languages so either phrasing works whatever the UI language
@@ -131,8 +132,8 @@ function Palette() {
       { id: 'plus1', label: t.plus1, hint: t.simDate, keywords: '+1 dia day manana tomorrow avanzar tiempo time +1', icon: '›', run: () => advance(1) }]),
       { id: 'csv', label: t.exportCsv, hint: 'CSV', keywords: 'export csv download excel exportar descargar', icon: '⇩', run: exportCsv },
       { id: 'help', label: t.help, hint: '?', keywords: 'help shortcuts keys atajos ayuda teclado', icon: '?', run: () => set({ modal: { kind: 'help' } }) },
-    ],
-    [set, t],
+    ].filter((c) => !LIVE || !DEMO_ONLY.has(c.id)).concat(LIVE ? [{ id: 'treasury', label: lang === 'es' ? 'Abrir Tesoro' : 'Open Treasury', hint: '$', keywords: 'tesoro treasury dinero money finanzas finance impuestos taxes iva gst cobrar facturas invoices gastos expenses', icon: '$', run: () => import('../live/fiscal').then((f) => f.useFiscal.setState({ open: true })) } as Cmd] : []),
+    [set, t, lang],
   )
 
   const results = useMemo<Cmd[]>(() => {

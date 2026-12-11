@@ -443,7 +443,8 @@ export function HelpPanel() {
     ['V', t.kReel],
     ['D', t.kAutopilot],
     ['Esc', t.close],
-  ]
+  ].filter(([k]) => !LIVE || !['] / Shift+]', 'R', 'S', 'V', 'D'].includes(k)) as [string, string][]
+  if (LIVE) rows.splice(rows.length - 1, 0, ['$', 'Tesoro / Treasury'])
   return (
     <div className="crm-form help">
       <div className="crm-modal-title serif">{t.help}</div>
