@@ -1,3 +1,4 @@
+import { cleanTitle, titleInstant, toBusiness, wallIn } from './time'
 import { T } from '../design-tokens'
 /**
  * PITTA · capa de datos. Una sola fuente: /api/crm (la misma del CRM).
@@ -10,7 +11,8 @@ export type Stage = 'new' | 'contacted' | 'qualified' | 'proposal_sent' | 'won' 
 export const STAGES: Stage[] = ['new', 'contacted', 'qualified', 'proposal_sent', 'won', 'lost']
 export const STAGE_ES: Record<Stage, string> = { new: 'Nuevo', contacted: 'Contactado', qualified: 'Calificado', proposal_sent: 'Propuesta', won: 'Ganado', lost: 'Perdido' }
 export const STAGE_COLOR: Record<Stage, string> = { new: T.cyan, contacted: T.violet, qualified: T.pink, proposal_sent: T.magenta, won: T.gold, lost: T.faint }
-export type Meeting = { id: string; lead_id: string; title: string; due_date: string | null; lead: Lead | null }
+/** due_date/time ya están en la hora LOCAL del dispositivo; label = título limpio. */
+export type Meeting = { id: string; lead_id: string; title: string; due_date: string | null; time?: string | null; label?: string; lead: Lead | null }
 export type Country = { code: string; name: string; flag: string; currency: string; taxName: string; taxRate: number; registered: boolean; threshold: number; thresholdPct: number; thresholdRemaining: number; zone: string
   revenueCollected: number; yearRevenue: number; rolling12Revenue: number; revenueThisMonth: number; pipelineValue: number; outstanding: number
   taxCollected: number; withholding: number; taxPaid: number; taxNet: number; expenses: number; directCosts: number; operatingCosts: number; grossProfit: number; netProfit: number; wonDeals: number }
@@ -70,7 +72,7 @@ export async function loadAll() {
   // meses: suma de todos los países
   const mm = new Map<string, Month>()
   for (const c of m.countries || []) for (const x of c.months) { const o = mm.get(x.month) || { month: x.month, label: x.label, revenue: 0, expenses: 0, profit: 0 }; o.revenue += x.revenue; o.expenses += x.expenses; o.profit += x.profit; mm.set(x.month, o) }
-  set({ leads: l.leads || [], meetings: (a.upcoming || []).map((m: Meeting) => ({ ...m, due_date: m.due_date ? String(m.due_date).slice(0, 10) : m.due_date })), countries: f.countries || [], months: [...mm.values()].sort((a, b) => a.month.localeCompare(b.month)), invoices: i.invoices || [], expenses: e.expenses || [], aiOn: !!p.on, loaded: true })
+  set({ leads: l.leads || [], meetings: (a.upcoming || []).map(localizeMeeting), countries: f.countries || [], months: [...mm.values()].sort((a, b) => a.month.localeCompare(b.month)), invoices: i.invoices || [], expenses: e.expenses || [], aiOn: !!p.on, loaded: true })
   const sel = useP.getState().selected
   if (sel) openClient(sel, true)
 }
@@ -92,8 +94,9 @@ export const updateLead = (id: string, patch: Record<string, unknown>) => act(()
 export const addNote = (id: string, content: string) => act(() => api({ action: 'note', id }, 'POST', { content, author: 'Juan' }), '✓ Nota guardada')
 export const addTask = (id: string, title: string, due_date: string) => act(() => api({ action: 'task', id }, 'POST', { title, due_date }), '✓ Tarea creada')
 export const toggleTask = (taskId: string, completed: boolean) => act(() => api({ action: 'task', id: taskId }, 'PATCH', { completed }), completed ? '✓ Hecha' : 'Reabierta')
+/** date/time = hora local de Juan; se guarda en hora de Vancouver ("· 13:00 PT"). */
 export const scheduleMeeting = (id: string, what: string, date: string, time: string) =>
-  act(() => api({ action: 'task', id }, 'POST', { title: `📅 ${what}${time ? ' · ' + time : ''}`, due_date: date }), useP.getState().gcal.state === 'ok' ? '📅 Agendada · también en tu Google Calendar' : '📅 Agendada · ya está en tu mundo')
+  act(() => { const b = toBusiness(date, time); return api({ action: 'task', id }, 'POST', { title: `📅 ${what}${b.suffix}`, due_date: b.date }) }, useP.getState().gcal.state === 'ok' ? '📅 Agendada · también en tu Google Calendar' : '📅 Agendada · ya está en tu mundo')
 export const sendEmail = (id: string, subject: string, body: string) => act(() => api({ action: 'send-email' }, 'POST', { id, subject, body }), '✉ Correo enviado')
 export const logPayment = (l: Lead, amount: number) => {
   const total = (Number(l.amount_paid) || 0) + amount, value = Number(l.deal_value) || 0
@@ -232,14 +235,24 @@ export async function replyMail(m: Mail, body: string) {
 }
 
 /* ------------------------------------------------------------------ Google Calendar (módulo 5) */
-export type GEvent = { id: string; title: string; date: string; time: string | null; link: string; meet: string | null; attendees: string[] }
+export type GEvent = { id: string; title: string; start?: string | null; date: string; time: string | null; link: string; meet: string | null; attendees: string[] }
 export type GCal = { state: 'idle' | 'off' | 'reconnect' | 'ok' | 'error'; events: GEvent[] }
 export async function loadGcal() {
   try {
     const r = await api({ action: 'gmail-calendar' })
-    set({ gcal: !r.connected ? { state: 'off', events: [] } : r.needsReconnect ? { state: 'reconnect', events: [] } : { state: r.error ? 'error' : 'ok', events: r.events || [] } })
+    const events = (r.events || []).map((e: any) => (e.start ? { ...e, ...(() => { const w = wallIn(Date.parse(e.start)); return { date: w.date, time: w.hm } })() } : { ...e, time: null }))
+    set({ gcal: !r.connected ? { state: 'off', events: [] } : r.needsReconnect ? { state: 'reconnect', events: [] } : { state: r.error ? 'error' : 'ok', events } })
   } catch { set({ gcal: { state: 'off', events: [] } }) }
 }
 /** Cliente al que pertenece un evento de Google (por correo de un invitado). */
 export const leadForEvent = (e: GEvent) => useP.getState().leads.find((l) => l.email && e.attendees.includes(String(l.email).toLowerCase())) || null
 export const BOOKING_URL = 'https://www.pittahaya.com/reservar'
+
+/** Reunión → fecha y hora LOCALES del dispositivo (la guardada está en hora de Vancouver o la que dijo el cliente). */
+function localizeMeeting(m: Meeting): Meeting {
+  const d = m.due_date ? String(m.due_date).slice(0, 10) : null
+  const at = titleInstant(m.title, d)
+  if (!at) return { ...m, due_date: d, time: null, label: cleanTitle(m.title) } as Meeting
+  const w = wallIn(at)
+  return { ...m, due_date: w.date, time: w.hm, label: cleanTitle(m.title) } as Meeting
+}

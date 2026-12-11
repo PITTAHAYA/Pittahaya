@@ -16,7 +16,7 @@ export function TodayView() {
   const lang = useStore((s) => s.lang); const es = lang !== 'en'
   const { leads, meetings, gcal } = useP()
   const gToday = gcal.events.filter((e) => daysUntil(e.date) <= 0 && daysUntil(e.date) >= 0)
-  const today = meetings.filter((m) => daysUntil(m.due_date) <= 0).sort((a, b) => a.title.localeCompare(b.title))
+  const today = meetings.filter((m) => daysUntil(m.due_date) <= 0).sort((a, b) => String(a.time || '99').localeCompare(String(b.time || '99')))
   const tomorrow = meetings.filter((m) => daysUntil(m.due_date) === 1)
 
   const items = useMemo(() => {
@@ -57,8 +57,8 @@ export function TodayView() {
           {!today.length && !gToday.length && <div className="pz-empty">{es ? 'Sin reuniones hoy.' : 'No meetings today.'}{tomorrow.length ? (es ? ` Mañana: ${tomorrow.length}.` : ` Tomorrow: ${tomorrow.length}.`) : ''}</div>}
           {today.map((m) => (
             <div key={m.id} className="pz-titem">
-              <span className="pz-when">{(m.title.match(/(\d{1,2}:\d{2})/) || [])[1] || (es ? 'Hoy' : 'Today')}</span>
-              <button className="pz-grow" onClick={() => openClient(m.lead_id)}><b>{m.title.replace(/^📅\s*/, '').replace(/ · \d{1,2}:\d{2}$/, '')}</b><small>{m.lead?.name}{m.lead?.phone ? ' · ' + m.lead.phone : ''}</small></button>
+              <span className="pz-when">{m.time || (es ? 'Hoy' : 'Today')}</span>
+              <button className="pz-grow" onClick={() => openClient(m.lead_id)}><b>{m.label || m.title}</b><small>{m.lead?.name}{m.lead?.phone ? ' · ' + m.lead.phone : ''}</small></button>
               <div className="pz-acts">
                 {m.lead?.phone && <a className="pz-act" href={`https://wa.me/${String(m.lead.phone).replace(/\D/g, '')}`} target="_blank" rel="noopener" title="WhatsApp">WA</a>}
                 <button className="pz-act" title={es ? 'Hecha' : 'Done'} onClick={() => toggleTask(m.id, true)}>✓</button>

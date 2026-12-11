@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead , loadGcal, leadForEvent, connectGmail, toast, BOOKING_URL } from './data'
 import { LeadRow } from './LeadRow'
+import { localZoneName, wallIn } from './time'
 import { InboxCard } from './Inbox'
 
 /* ------------------------------------------------------------------ AGENDA */
 export function AgendaView() {
   const meetings = useP((s) => s.meetings), leads = useP((s) => s.leads), gcal = useP((s) => s.gcal)
   useEffect(() => { loadGcal() }, [])
-  const days = Array.from({ length: 14 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() + i); return d.toISOString().slice(0, 10) })
+  const days = Array.from({ length: 14 }, (_, i) => wallIn(Date.now() + i * 864e5).date) // fechas locales, no UTC
   const [f, setF] = useState({ id: '', what: 'Reunión', date: days[1], time: '10:00' })
   const open = leads.filter((l) => l.status !== 'lost')
   const late = meetings.filter((m) => daysUntil(m.due_date) < 0)
@@ -28,7 +29,7 @@ export function AgendaView() {
           return (
             <div key={d} className={`pz-day ${i === 0 ? 'today' : ''} ${dt.getDay() % 6 === 0 ? 'weekend' : ''}`}>
               <div className="pz-dayhead"><span>{dt.toLocaleDateString('es', { weekday: 'short' })}</span><b>{dt.getDate()}</b></div>
-              {list.map((m) => <button key={m.id} className="pz-event" onClick={() => openClient(m.lead_id)}><b>{m.title.replace(/^📅\s*/, '')}</b><small>{m.lead?.name}</small></button>)}
+              {list.map((m) => <button key={m.id} className="pz-event" onClick={() => openClient(m.lead_id)}><b>{(m.time ? m.time + ' · ' : '') + (m.label || m.title.replace(/^📅\s*/, ''))}</b><small>{m.lead?.name}</small></button>)}
               {gl.map((e) => { const l = leadForEvent(e); return <a key={e.id} className="pz-event g" href={l ? undefined : e.link} target="_blank" rel="noopener" onClick={(ev) => { if (l) { ev.preventDefault(); openClient(l.id) } }}><b>{e.time ? e.time + ' · ' : ''}{e.title}</b><small>{l ? l.name : 'Google Calendar'}</small></a> })}
             </div>
           )
@@ -41,12 +42,13 @@ export function AgendaView() {
             <select value={f.id} onChange={(e) => setF({ ...f, id: e.target.value })}><option value="">¿Con quién?</option>{open.map((l) => <option key={l.id} value={l.id}>{l.name}{l.company ? ' · ' + l.company : ''}</option>)}</select>
             <input value={f.what} onChange={(e) => setF({ ...f, what: e.target.value })} placeholder="Qué" />
             <div className="pz-inline"><input type="date" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} /><input type="time" value={f.time} onChange={(e) => setF({ ...f, time: e.target.value })} /></div>
+            <p className="pz-dim">Hora de {localZoneName()} (tu hora). Se guarda en hora de Vancouver y cada quien la ve en la suya.</p>
             <button className="pz-btn gold" disabled={!f.id}>Agendar · aparece en tu mundo</button>
           </form>
         </div>
         <div className="pz-card">
           <div className="pz-cap">Más adelante {late.length ? `· ${late.length} pasadas sin cerrar` : ''}</div>
-          {meetings.filter((m) => daysUntil(m.due_date) >= 14 || daysUntil(m.due_date) < 0).map((m) => <button key={m.id} className="pz-row" onClick={() => openClient(m.lead_id)}><span className="pz-when">{m.due_date}</span><span className="pz-grow"><b>{m.title.replace(/^📅\s*/, '')}</b><small>{m.lead?.name}</small></span></button>)}
+          {meetings.filter((m) => daysUntil(m.due_date) >= 14 || daysUntil(m.due_date) < 0).map((m) => <button key={m.id} className="pz-row" onClick={() => openClient(m.lead_id)}><span className="pz-when">{m.due_date}</span><span className="pz-grow"><b>{(m.time ? m.time + ' · ' : '') + (m.label || m.title.replace(/^📅\s*/, ''))}</b><small>{m.lead?.name}</small></span></button>)}
           {!meetings.length && <p className="pz-dim">Nada agendado todavía.</p>}
         </div>
       </div>

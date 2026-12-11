@@ -2,45 +2,70 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Reserva una reunión · Pittahaya</title>
-<meta name="description" content="Elige un horario libre y reserva una reunión de 30 minutos con Pittahaya.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Agenda una llamada · Pittahaya</title>
+<meta name="description" content="Elige un horario y agenda una llamada de 30 minutos con Pittahaya.">
 <meta name="robots" content="noindex">
+<meta name="theme-color" content="#05060a">
 <link rel="icon" href="/assets/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter+Tight:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/reservar.css">
 </head>
 <body>
+<div class="sky" aria-hidden="true"><i></i><i></i><i></i></div>
 <main class="bk">
-  <header class="bk-head">
-    <a href="/" class="bk-logo"><img src="/assets/pitahaya-logo.png" alt="" width="28" height="28"> Pittahaya</a>
-    <h1>Reserva 30 minutos</h1>
-    <p>Elige un horario libre (hora de Ecuador). Recibirás la invitación con el enlace de la llamada.</p>
-  </header>
+  <!-- Columna del anfitrión: quién, cuánto dura, por dónde, y en qué hora ves todo. -->
+  <aside class="host">
+    <a href="/" class="brand"><img src="/assets/pitahaya-logo.png" alt="" width="30" height="30"><span>Pittahaya</span></a>
+    <p class="eyebrow" data-t="eyebrow">Llamada con Juan</p>
+    <h1 data-t="title">Hablemos de tu <br><em>próximo paso</em></h1>
+    <ul class="meta">
+      <li><span class="ic">◷</span><span data-t="dur">30 minutos</span></li>
+      <li><span class="ic">◉</span><span>Google Meet</span></li>
+      <li class="tzrow"><span class="ic">◌</span><label><span data-t="yourtime">Tu hora</span>: <select id="tz" aria-label="Zona horaria"></select></label></li>
+    </ul>
+    <div id="summary" class="summary" hidden></div>
+  </aside>
 
-  <section id="step1" class="bk-card">
-    <div class="bk-cap">1 · Día</div>
-    <div id="days" class="bk-days" role="listbox" aria-label="Días disponibles"><span class="bk-dim">Cargando horarios…</span></div>
-    <div class="bk-cap">2 · Hora <span id="tzNote" class="bk-dim"></span></div>
-    <div id="slots" class="bk-slots" role="listbox" aria-label="Horas disponibles"></div>
-  </section>
+  <!-- Columna de acción: calendario → horas → datos → confirmación. -->
+  <section class="stage">
+    <div id="pick" class="pane">
+      <div class="calhead">
+        <button type="button" id="prev" class="nav" aria-label="Mes anterior">‹</button>
+        <h2 id="month"></h2>
+        <button type="button" id="next" class="nav" aria-label="Mes siguiente">›</button>
+      </div>
+      <div class="dow" id="dow"></div>
+      <div class="grid" id="grid"><span class="loading" data-t="loading">Buscando horarios libres…</span></div>
+      <div class="slotsWrap">
+        <p class="slotsTitle" id="slotsTitle"></p>
+        <div class="slots" id="slots"></div>
+      </div>
+    </div>
 
-  <form id="step2" class="bk-card" hidden novalidate>
-    <div class="bk-cap">3 · Tus datos · <b id="chosen"></b> <button type="button" id="change" class="bk-link">cambiar</button></div>
-    <input name="name" placeholder="Nombre *" autocomplete="name" required maxlength="100">
-    <input name="email" type="email" placeholder="Correo *" autocomplete="email" required maxlength="160">
-    <div class="bk-row"><input name="phone" placeholder="WhatsApp" autocomplete="tel" maxlength="30"><input name="company" placeholder="Empresa" autocomplete="organization" maxlength="120"></div>
-    <textarea name="message" rows="3" placeholder="¿De qué quieres hablar?" maxlength="1000"></textarea>
-    <input name="website" class="bk-hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <button class="bk-btn" id="send">Confirmar reunión</button>
-    <p id="err" class="bk-err" role="alert"></p>
-  </form>
+    <form id="form" class="pane" hidden novalidate>
+      <button type="button" class="back" id="back">‹ <span data-t="back">Cambiar horario</span></button>
+      <h2 data-t="formTitle">Tus datos</h2>
+      <div class="fields">
+        <label class="f"><span data-t="name">Nombre</span><input name="name" autocomplete="name" required maxlength="100"></label>
+        <label class="f"><span data-t="email">Correo</span><input name="email" type="email" autocomplete="email" required maxlength="160"></label>
+        <label class="f"><span>WhatsApp</span><input name="phone" autocomplete="tel" maxlength="30"></label>
+        <label class="f"><span data-t="company">Empresa</span><input name="company" autocomplete="organization" maxlength="120"></label>
+        <label class="f wide"><span data-t="topic">¿Qué te gustaría lograr?</span><textarea name="message" rows="3" maxlength="1000"></textarea></label>
+      </div>
+      <input name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="cta" id="send" data-t="confirm">Confirmar llamada</button>
+      <p id="err" class="err" role="alert"></p>
+    </form>
 
-  <section id="done" class="bk-card bk-done" hidden>
-    <div class="bk-check">✓</div>
-    <h2>¡Listo!</h2>
-    <p id="doneText"></p>
+    <div id="done" class="pane done" hidden>
+      <div class="ring"><span>✓</span></div>
+      <h2 data-t="doneTitle">Nos vemos pronto</h2>
+      <p id="doneWhen" class="when"></p>
+      <p id="doneNote" class="dim"></p>
+      <div class="addcal"><a id="gcalLink" target="_blank" rel="noopener" data-t="addGoogle">Añadir a Google Calendar</a><a id="icsLink" download="pittahaya.ics" data-t="addIcs">Apple / Outlook (.ics)</a></div>
+    </div>
   </section>
 </main>
 <script src="/reservar.js" defer></script>

@@ -340,13 +340,14 @@ async function addTask(req, res, leadId) {
   if (error) return res.status(500).json({ error: error.message });
   // Reunión con hora → también en el Google Calendar de Juan (sin invitar al cliente: eso requiere su aprobación).
   let google = null;
-  const tm = /^📅/.test(title) && due_date && /·\s*(\d{1,2}):(\d{2})/.exec(title);
-  if (tm) {
+  const gcal = require('../lib/gcal.js');
+  const startMs = /^📅/.test(title) && due_date ? gcal.titleInstant(title, due_date) : null;
+  if (startMs) {
     try {
       const { data: lead } = await supabase.from('leads').select('name,company,email,phone').eq('id', leadId).maybeSingle();
-      google = await require('../lib/gcal.js').createEvent(supabase, { summary: `Pittahaya · ${(lead && lead.name) || 'Cliente'}${lead && lead.company && lead.company !== '—' ? ' (' + lead.company + ')' : ''}`,
+      google = await gcal.createEvent(supabase, { summary: `Pittahaya · ${(lead && lead.name) || 'Cliente'}${lead && lead.company && lead.company !== '—' ? ' (' + lead.company + ')' : ''}`,
         description: [title.replace(/^📅\s*/, ''), lead && lead.phone && 'Tel: ' + lead.phone, lead && lead.email && 'Email: ' + lead.email, 'https://www.pittahaya.com/crm/pitta/'].filter(Boolean).join('\n'),
-        date: String(due_date).slice(0, 10), time: tm[1].padStart(2, '0') + ':' + tm[2], minutes: 60, taskId: data.id });
+        startMs, minutes: 60, taskId: data.id });
     } catch (e) { console.error('gcal_create', e.message); }
   }
   return res.status(201).json({ task: data, google: google ? { link: google.link, meet: google.meet } : null });

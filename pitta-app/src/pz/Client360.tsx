@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
+import { localZoneName, wallIn } from './time'
 import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_COLOR, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
 
 type Tab = 'sum' | 'conv' | 'proj' | 'money' | 'files' | 'notes' | 'time'
@@ -104,7 +105,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
           <section className="pz-block">
             <div className="pz-cap">Reuniones</div>
             {!meetings.length && <p className="pz-dim">Sin reuniones.</p>}
-            {meetings.map((m) => <div key={m.id} className="pz-row static"><span className="pz-when">{daysUntil(m.due_date) <= 0 ? 'Hoy' : new Date(m.due_date + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="pz-grow"><b>{m.title.replace(/^📅\s*/, '')}</b></span></div>)}
+            {meetings.map((m) => <div key={m.id} className="pz-row static"><span className="pz-when">{daysUntil(m.due_date) <= 0 ? 'Hoy' : new Date(m.due_date + 'T12:00').toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })}</span><span className="pz-grow"><b>{(m.time ? m.time + ' · ' : '') + (m.label || m.title.replace(/^📅\s*/, ''))}</b></span></div>)}
             <button className="pz-btn" onClick={() => setModal('meet')}>Agendar reunión</button>
           </section>
         </>
@@ -160,7 +161,7 @@ function Info({ l }: { l: Lead }) {
 }
 
 function Tasks({ id, tasks }: { id: string; tasks: Detail['tasks'] }) {
-  const [t, setT] = useState(''), [d, setD] = useState(new Date(Date.now() + 864e5).toISOString().slice(0, 10))
+  const [t, setT] = useState(''), [d, setD] = useState(wallIn(Date.now() + 864e5).date)
   return (
     <section className="pz-block">
       <div className="pz-cap">Tareas</div>
@@ -226,7 +227,7 @@ function MeetForm({ l, done }: { l: Lead; done: () => void }) {
       <h3 className="serif">Agendar con {l.name.split(' ')[0]}</h3>
       <input value={w} onChange={(e) => setW(e.target.value)} placeholder="Qué (llamada, presentación…)" />
       <div className="pz-inline"><input type="date" value={d} onChange={(e) => setD(e.target.value)} /><input type="time" value={t} onChange={(e) => setT(e.target.value)} /></div>
-      <p className="pz-dim">Aparecerá como un faro en tu mundo y en tu calendario.</p>
+      <p className="pz-dim">Hora de {localZoneName()} (tu hora). Aparecerá en tu mundo y en tu Google Calendar.</p>
       <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Agendar</button></div>
     </form>
   )
@@ -310,7 +311,7 @@ function Timeline({ l, d }: { l: Lead; d: Detail | null }) {
   const ev: Ev[] = [{ k: 'c', at: l.created_at, what: 'Llegó como lead' + (l.service ? ' · ' + l.service : ''), tag: 'inicio' }]
   for (const n of d?.notes || []) ev.push({ k: 'n' + n.id, at: n.created_at, what: /^✉️/.test(n.content) ? ((/Asunto: (.*)/.exec(n.content) || [])[1] || 'Correo enviado') : n.content.slice(0, 90), tag: /^✉️/.test(n.content) ? 'correo' : 'nota' })
   for (const t of d?.tasks || []) if (!/^📅|^❌/.test(t.title)) ev.push({ k: 't' + t.id, at: (t as any).created_at || t.due_date || l.created_at, what: (t.completed ? '✓ ' : '') + t.title, tag: 'tarea' })
-  for (const m of meetings) ev.push({ k: 'm' + m.id, at: m.due_date + 'T12:00', what: m.title.replace(/^📅\s*/, ''), tag: 'reunión' })
+  for (const m of meetings) ev.push({ k: 'm' + m.id, at: m.due_date + 'T12:00', what: (m.time ? m.time + ' · ' : '') + (m.label || m.title), tag: 'reunión' })
   for (const v of d?.invoices || []) ev.push({ k: 'i' + v.id, at: v.issue_date, what: `Factura ${v.number} · ${money(v.total, v.currency)}`, tag: 'factura' })
   for (const f of d?.files || []) ev.push({ k: 'f' + f.name, at: (f as any).created_at || l.created_at, what: f.name, tag: 'archivo' })
   ev.sort((a, b) => String(b.at).localeCompare(String(a.at)))
