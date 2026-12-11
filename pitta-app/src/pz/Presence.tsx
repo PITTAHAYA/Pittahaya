@@ -17,7 +17,7 @@ export function PittaPresence() {
   // Cualquier respuesta (desde aquí o desde ⌘K) se muestra junto al orbe.
   useEffect(() => { if (chat.length) setOpen(true) }, [chat.length])
   // La bandeja se lee al arrancar para que el briefing cuente respuestas reales; el aviso de conexión vuelve de Google.
-  useEffect(() => { loadInbox(); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
+  useEffect(() => { loadInbox(); const v = new URLSearchParams(location.search).get('view'); if (v && ['mail', 'clients', 'agenda', 'finance', 'pitta'].includes(v)) useP.setState({ view: v as any }); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
   const es = lang === 'es'
   const h = guayaquilHour()
   const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')

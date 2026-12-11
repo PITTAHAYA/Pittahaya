@@ -70,7 +70,7 @@ export async function loadAll() {
   // meses: suma de todos los países
   const mm = new Map<string, Month>()
   for (const c of m.countries || []) for (const x of c.months) { const o = mm.get(x.month) || { month: x.month, label: x.label, revenue: 0, expenses: 0, profit: 0 }; o.revenue += x.revenue; o.expenses += x.expenses; o.profit += x.profit; mm.set(x.month, o) }
-  set({ leads: l.leads || [], meetings: a.upcoming || [], countries: f.countries || [], months: [...mm.values()].sort((a, b) => a.month.localeCompare(b.month)), invoices: i.invoices || [], expenses: e.expenses || [], aiOn: !!p.on, loaded: true })
+  set({ leads: l.leads || [], meetings: (a.upcoming || []).map((m: Meeting) => ({ ...m, due_date: m.due_date ? String(m.due_date).slice(0, 10) : m.due_date })), countries: f.countries || [], months: [...mm.values()].sort((a, b) => a.month.localeCompare(b.month)), invoices: i.invoices || [], expenses: e.expenses || [], aiOn: !!p.on, loaded: true })
   const sel = useP.getState().selected
   if (sel) openClient(sel, true)
 }
