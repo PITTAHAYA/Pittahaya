@@ -49,7 +49,7 @@ export function AgendaView() {
         <div className="pz-card">
           <div className="pz-cap">Más adelante {late.length ? `· ${late.length} pasadas sin cerrar` : ''}</div>
           {meetings.filter((m) => daysUntil(m.due_date) >= 14 || daysUntil(m.due_date) < 0).map((m) => <button key={m.id} className="pz-row" onClick={() => openClient(m.lead_id)}><span className="pz-when">{m.due_date}</span><span className="pz-grow"><b>{(m.time ? m.time + ' · ' : '') + (m.label || m.title.replace(/^📅\s*/, ''))}</b><small>{m.lead?.name}</small></span></button>)}
-          {!meetings.length && <p className="pz-dim">Nada agendado todavía.</p>}
+          {!meetings.filter((m) => daysUntil(m.due_date) >= 14 || daysUntil(m.due_date) < 0).length && <div className="pz-empty"><b className="serif">Las dos próximas semanas lo cubren todo</b><span>Aquí aparecerán las reuniones de más adelante y las pasadas que no marcaste como hechas.</span><button className="pz-btn" onClick={() => { navigator.clipboard?.writeText(BOOKING_URL); toast('Enlace de reservas copiado') }}>Compartir enlace de reservas</button></div>}
         </div>
       </div>
     </div>
@@ -81,7 +81,7 @@ export function MailView() {
         <Section title="Seguimiento" hint="Se están enfriando: un correo corto los recupera." list={followUp} />
         <Section title="Cobro" hint="Ganados con saldo: recordatorio amable." list={paying} />
       </div>
-      <p className="pz-dim" style={{ marginTop: 14 }}>Abre un cliente → ✉ Correo → “Redactar con PITTA”. Tú revisas y envías. Leer tu bandeja de Gmail llega en la etapa de Gmail.</p>
+      <p className="pz-dim" style={{ marginTop: 14, fontSize: 12.5 }}>Toca un cliente para que PITTA te prepare el correo. Tú lo revisas y lo apruebas antes de enviarlo.</p>
     </div>
   )
 }
@@ -140,7 +140,7 @@ export function PittaView() {
       <form className="pz-composer" onSubmit={(e) => { e.preventDefault(); send(q) }}>
         <button type="button" className={`pz-mic ${listening ? 'on' : ''}`} onClick={listen} title="Hablar (gratis, voz del navegador)" aria-pressed={listening}><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3" fill="currentColor" /><path d="M5 11a7 7 0 0014 0M12 18v3" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" /></svg></button>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ej: ¿quién no ha respondido mi propuesta? · agenda con Mario el viernes 10:00" />
-        <label className="pz-dim" title="PITTA responde en voz alta"><input type="checkbox" checked={speak} onChange={(e) => setSpeak(e.target.checked)} /> voz</label>
+        <span className="pz-voicetog" title="PITTA responde en voz alta"><button type="button" role="switch" aria-checked={speak} aria-label="Respuesta en voz alta" className="pz-switch" onClick={() => setSpeak(!speak)}><i /></button>Voz</span>
         <button className="pz-btn gold" disabled={busy}>Enviar</button>
       </form>
       <p className="pz-dim" style={{ marginTop: 8 }}>Todo lo que vaya a un cliente (correos) te lo muestro primero para que lo apruebes. {flag('ec')} {flag('ca')} · días sin hablar más altos primero: {leads.filter((l) => l.status !== 'lost').sort((a, b) => daysSince(b.updated_at) - daysSince(a.updated_at)).slice(0, 3).map((l) => l.name.split(' ')[0]).join(', ') || '—'}</p>

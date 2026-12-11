@@ -1,3 +1,4 @@
+import { PlanetAvatar } from './PlanetAvatar'
 /**
  * HOY: la vista principal de la mañana.
  * Resuelve: que Juan sepa en orden qué hacer hoy y lo haga en 1 click, y que ningún cliente quede olvidado.
@@ -102,7 +103,7 @@ function FocusItem({ x, es, big, rank }: { x: Item; es: boolean; big?: boolean; 
     <div className={`pz-fitem ${big ? 'big' : ''}`} style={{ ['--c' as string]: STAGE_COLOR[l.status] }}>
       {rank && <span className="pz-rank mono">{String(rank).padStart(2, '0')}</span>}
       <button className="pz-fhead" onClick={() => openClient(l.id)}>
-        <span className="pz-av">{initials(l.name)}</span>
+        <PlanetAvatar id={l.id} name={l.name} size={44} ring />
         <span className="pz-grow"><b>{flag(l.country)} {l.name}</b><small>{l.company || l.service} · {STAGE_ES[l.status]}</small></span>
         <span className={`mono pz-fval ${x.kind === 'collect' ? 'pink' : h}`}>{money(x.kind === 'collect' ? balance(l) : Number(l.deal_value) || 0, cur(l), true)}</span>
       </button>
