@@ -5,6 +5,7 @@ import { advance, ErrorBoundary, Modals } from './ui/CrmUI'
 import { probeAssets } from './lib/assets'
 import { LIVE, loadLiveClients } from './live/bridge'
 import { startSync } from './live/sync'
+import { PowerSwitch } from './live/Power'
 import { resetSim } from './lib/sim'
 import { initAudio, play, setMuted } from './lib/audio'
 import { Scene } from './three/Scene'
@@ -127,6 +128,7 @@ export default function App() {
       )}
       <ErrorBoundary name="hud">
         <HUD />
+        <PowerSwitch />
       </ErrorBoundary>
       <TimeMachine />
       <Tooltip />
