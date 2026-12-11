@@ -406,3 +406,5 @@ button:disabled { opacity: 0.45; cursor: default; }
 .mode-switch.live .mode-btn { padding-left: .7rem; padding-right: .7rem; }
 .app.live .search-pill > span, .app.live .search-pill > kbd { display: none; } /* ⌘K sigue funcionando; libera espacio para la barra */
 @media (max-width: 1280px) { .mode-switch.live .mode-label { font-size: 12px; } .mode-switch.live { left: 13.5rem; } }
+/* PITTA OS en Hoy: barra visible para poder salir; KPIs laterales fuera para no tapar la vista. */
+.app.live .hud.view-focus .kpi-col, .app.live .hud.view-focus .core-label { opacity: 0; pointer-events: none; }

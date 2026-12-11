@@ -222,3 +222,32 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 
 .pz-link { margin-top: 8px; color: var(--pink); font-size: 12.5px; }
 .app.live .greeting { display: none; }
 @media (max-width: 820px) { .pz-presence { left: 12px; right: 12px; bottom: 12px; width: auto; } .pz-orb2 { width: 52px; height: 52px; } .pz-pres-hi { font-size: 22px; } .pz-bubble { margin-left: 0; } }
+
+/* ---------- HOY (tokens NEBULA; la tarjeta grande hereda el lenguaje de .focus-card) */
+.pz-today { position: fixed; inset: 5.2rem 2.4rem 9.5rem; z-index: 30; overflow: auto; animation: pzIn .5s cubic-bezier(.16,1,.3,1) both; }
+.pz-today-head { text-align: center; margin-bottom: 22px; }
+.pz-today-head .eyebrow { font: 500 11px var(--mono); letter-spacing: .2em; color: var(--dim); }
+.pz-today-h { font-size: 3.2rem; line-height: 1.05; margin: 6px 0 4px; }
+.pz-today-sum { color: var(--dim); font-size: 13px; }
+.pz-today-grid { display: grid; grid-template-columns: 1.15fr 1fr 1fr; gap: 18px; max-width: 1380px; margin: 0 auto; }
+.pz-today-grid > section { min-width: 0; }
+.pz-today .pz-cap { display: block; margin: 0 0 10px 4px; }
+.pz-empty { padding: 14px 16px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); color: var(--dim); font-size: 13px; backdrop-filter: blur(20px); }
+.pz-fitem { position: relative; margin-bottom: 10px; padding: 14px 16px; border-radius: 22px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 14%, transparent), rgba(255,255,255,.02) 45%), rgba(12,13,22,.55); box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); backdrop-filter: blur(20px); transition: transform .4s cubic-bezier(.16,1,.3,1), box-shadow .4s; }
+.pz-fitem:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.16), 0 0 40px color-mix(in srgb, var(--c) 22%, transparent); }
+.pz-fitem.big { padding: 22px 24px; box-shadow: inset 0 0 0 1px rgba(255,255,255,.12), 0 0 60px color-mix(in srgb, var(--c) 25%, transparent), 0 30px 80px rgba(0,0,0,.5); }
+.pz-rank { position: absolute; top: 14px; right: 16px; font-size: 12px; color: var(--faint, rgba(244,241,248,.32)); }
+.pz-fhead { width: 100%; display: flex; align-items: center; gap: 11px; text-align: left; padding-right: 26px; }
+.pz-fhead b { font-weight: 600; font-size: 14.5px; }
+.pz-fval { font-size: 13px; }
+.pz-fwhy { color: var(--dim); font-size: 13px; margin: 8px 0 10px; }
+.pz-fwhy-big { font-size: 30px; line-height: 1.1; margin: 14px 0 16px; }
+.pz-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.pz-act { height: 30px; padding: 0 12px; border-radius: 99px; font-size: 12px; display: inline-flex; align-items: center; box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); transition: background .3s, box-shadow .3s; }
+.pz-act:hover { background: rgba(255,79,163,.16); box-shadow: inset 0 0 0 1px rgba(255,79,163,.5); }
+.pz-act.main { background: linear-gradient(120deg, #ff2e7e, #ff4fa3); box-shadow: none; color: #fff; font-weight: 600; }
+.pz-act.ghost { color: var(--pink); }
+.pz-titem { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 10px 14px; border-radius: 16px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(20px); }
+.pz-titem .pz-grow { text-align: left; } .pz-titem b { font-weight: 500; font-size: 13.5px; }
+.app.live .pz-presence { z-index: 36; }
+@media (max-width: 1100px) { .pz-today-grid { grid-template-columns: 1fr; } .pz-today { inset: 5rem 1rem 9rem; } }

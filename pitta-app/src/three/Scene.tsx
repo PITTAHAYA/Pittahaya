@@ -1,3 +1,4 @@
+import { LIVE } from '../live/bridge'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
@@ -77,7 +78,7 @@ export function Scene({ onReady }: { onReady: () => void }) {
       <Supernova3D />
       <ParticleStream />
       <BootParticles />
-      <FocusCards />
+      {!LIVE && <FocusCards />}
       <Interaction />
       <Effects />
       <Prewarm onReady={onReady} />

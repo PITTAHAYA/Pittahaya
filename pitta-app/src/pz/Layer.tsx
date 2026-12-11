@@ -8,6 +8,8 @@ import { Client360 } from './Client360'
 import { ClientsView } from './Clients'
 import { FinanceView } from './Finance'
 import { loadAll, useP, type View } from './data'
+import { TodayView } from './Today'
+import { useStore } from '../store/useStore'
 import './pz.css'
 
 export const PZ_NAV: { id: View; label: string; key: string }[] = [
@@ -21,6 +23,7 @@ export const PZ_NAV: { id: View; label: string; key: string }[] = [
 export function PittaLayer() {
   const view = useP((s) => s.view)
   const toasts = useP((s) => s.toasts)
+  const uview = useStore((s) => s.view)
   useEffect(() => {
     loadAll().catch(() => {})
     const t = setInterval(() => loadAll().catch(() => {}), 60000)
@@ -44,6 +47,7 @@ export function PittaLayer() {
           {view === 'pitta' && <PittaView />}
         </main>
       )}
+      {view === 'world' && uview === 'focus' && <TodayView />}
       <Client360 />
       <div className="pz-toasts">{toasts.map((x) => <div key={x.id} className={`pz-toast ${x.tone}`}>{x.text}</div>)}</div>
     </div>

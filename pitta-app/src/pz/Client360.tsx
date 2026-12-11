@@ -25,6 +25,8 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const [tab, setTab] = useState<Tab>('all')
   const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit'>(null)
   useEffect(() => { setTab('all'); setModal(null) }, [l.id])
+  const compose = useP((s) => s.compose)
+  useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : 'mail'); if (compose.intent === 'meet') useP.setState({ compose: null }) } }, [compose, l.id])
   const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id))
   const value = Number(l.deal_value) || 0, paid = Number(l.amount_paid) || 0, c = cur(l), h = health(l)
   const emails = (d?.notes || []).filter((n) => /^✉️/.test(n.content))
@@ -217,9 +219,11 @@ function MeetForm({ l, done }: { l: Lead; done: () => void }) {
 
 function MailForm({ l, done }: { l: Lead; done: () => void }) {
   const [s, setS] = useState(''), [b, setB] = useState(''), [busy, setBusy] = useState(false)
-  const draft = async () => {
+  // Desde HOY llega con intención: el borrador se redacta solo, Juan solo revisa y envía.
+  useEffect(() => { const c = useP.getState().compose; if (c?.id === l.id) { useP.setState({ compose: null }); draft(c.intent) } }, [])
+  const draft = async (intent?: string) => {
     setBusy(true)
-    try { const r = await api({ action: 'pitta-followup' }, 'POST', { lang: 'es', tone: 'warm', context: { name: l.name, company: l.company, project: l.service, stage: STAGE_ES[l.status], value: Number(l.deal_value) || 0, daysSinceContact: daysSince(l.updated_at || l.created_at), notes: (useP.getState().detail?.notes || []).slice(0, 5).map((n) => n.content) } }); if (r.text) { const [first, ...rest] = String(r.text).split('\n'); const subj = /^(asunto|subject):/i.test(first) ? first.replace(/^(asunto|subject):\s*/i, '') : `Seguimiento · ${l.company || l.service || 'Pittahaya'}`; setS(subj); setB(/^(asunto|subject):/i.test(first) ? rest.join('\n').trim() : r.text) } else { setS(`Seguimiento · ${l.company || l.service || 'tu proyecto'}`); setB(`Hola ${l.name.split(' ')[0]},\n\nQuería saber cómo vas con ${l.service || 'el proyecto'}. ¿Te viene bien una llamada corta esta semana para avanzar?\n\nUn abrazo,\nJuan · Pittahaya`); if (r.off) toast('PITTA dormida: borrador sin IA') } }
+    try { const r = await api({ action: 'pitta-followup' }, 'POST', { lang: 'es', tone: intent === 'collect' ? 'pro' : 'warm', context: { name: l.name, lastActivities: intent === 'collect' ? [`Saldo pendiente ${money(balance(l), cur(l))}${l.payment_due ? ', vence ' + l.payment_due : ''}: recordatorio de pago amable`] : intent === 'reply' ? ['Lead nuevo: primera respuesta, agradecer y proponer llamada corta'] : [], company: l.company, project: l.service, stage: STAGE_ES[l.status], value: Number(l.deal_value) || 0, daysSinceContact: daysSince(l.updated_at || l.created_at), notes: (useP.getState().detail?.notes || []).slice(0, 5).map((n) => n.content) } }); if (r.text) { const [first, ...rest] = String(r.text).split('\n'); const subj = /^(asunto|subject):/i.test(first) ? first.replace(/^(asunto|subject):\s*/i, '') : `Seguimiento · ${l.company || l.service || 'Pittahaya'}`; setS(subj); setB(/^(asunto|subject):/i.test(first) ? rest.join('\n').trim() : r.text) } else { setS(`Seguimiento · ${l.company || l.service || 'tu proyecto'}`); setB(intent === 'collect' ? `Hola ${l.name.split(' ')[0]},\n\nEspero que estés muy bien. Te escribo para recordarte el saldo pendiente de ${money(balance(l), cur(l))}${l.payment_due ? ' (vence ' + l.payment_due + ')' : ''} por ${l.service || 'el proyecto'}. Si ya lo enviaste, ignora este mensaje.\n\nGracias,\nJuan · Pittahaya` : intent === 'reply' ? `Hola ${l.name.split(' ')[0]},\n\nGracias por escribirnos. Me encantaría entender mejor lo que buscas con ${l.service || 'tu proyecto'}. ¿Tienes 15 minutos esta semana para una llamada?\n\nUn abrazo,\nJuan · Pittahaya` : `Hola ${l.name.split(' ')[0]},\n\nQuería saber cómo vas con ${l.service || 'el proyecto'}. ¿Te viene bien una llamada corta esta semana para avanzar?\n\nUn abrazo,\nJuan · Pittahaya`); if (r.off) toast('PITTA dormida: borrador sin IA') } }
     catch (e) { fail(e) } finally { setBusy(false) }
   }
   return (
@@ -228,7 +232,7 @@ function MailForm({ l, done }: { l: Lead; done: () => void }) {
       <p className="pz-dim">Para: {l.email}</p>
       <input value={s} onChange={(e) => setS(e.target.value)} placeholder="Asunto" />
       <textarea value={b} onChange={(e) => setB(e.target.value)} rows={9} placeholder="Escribe o deja que PITTA lo redacte" />
-      <div className="pz-inline"><button type="button" className="pz-btn" onClick={draft} disabled={busy}>{busy ? 'Redactando…' : '✦ Redactar con PITTA'}</button><div className="pz-grow" /><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Enviar</button></div>
+      <div className="pz-inline"><button type="button" className="pz-btn" onClick={() => draft()} disabled={busy}>{busy ? 'Redactando…' : '✦ Redactar con PITTA'}</button><div className="pz-grow" /><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Enviar</button></div>
     </form>
   )
 }

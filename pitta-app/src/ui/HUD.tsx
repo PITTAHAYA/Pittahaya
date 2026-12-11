@@ -564,7 +564,7 @@ export function HUD() {
   const view = useStore((s) => s.view)
   const selected = useStore((s) => s.selectedId)
   const recording = useStore((s) => s.recording)
-  const chrome = !booting && view !== 'focus'
+  const chrome = !booting && (LIVE || view !== 'focus')
   return (
     <div className={`hud ${chrome ? '' : 'hud-hidden'} view-${view} ${selected ? 'has-panel' : ''} ${recording ? 'recording' : ''}`}>
       <TopBar />
@@ -574,7 +574,7 @@ export function HUD() {
       <CoreLabel />
       <PipelineOverlay />
       <WorldOverlay />
-      <FocusOverlay />
+      {!LIVE && <FocusOverlay />}
       <Toasts />
       {!recording && !LIVE && <Shortcuts />}
     </div>

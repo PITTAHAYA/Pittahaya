@@ -46,9 +46,9 @@ export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
 type S = {
   view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
   loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null
-  chat: Msg[]; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
+  chat: Msg[]; compose: { id: string; intent: string } | null; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
 }
-export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], mood: 'idle', toasts: [], search: false }))
+export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], compose: null, mood: 'idle', toasts: [], search: false }))
 const set = useP.setState
 let tid = 0
 export function toast(text: string, tone: 'ok' | 'err' = 'ok') {
