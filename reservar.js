@@ -24,13 +24,16 @@
   let tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/Vancouver';
   const ZONES = ['America/Vancouver', 'America/Edmonton', 'America/Winnipeg', 'America/Toronto', 'America/Halifax', 'America/Guayaquil', 'America/Bogota', 'America/Lima', 'America/Mexico_City', 'America/New_York', 'America/Los_Angeles', 'Europe/Madrid'];
   if (!ZONES.includes(tz)) ZONES.unshift(tz);
-  const offLabel = (z) => { try { const p = new Intl.DateTimeFormat('en-US', { timeZone: z, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName'); return p ? p.value.replace('GMT', 'GMT') : ''; } catch { return ''; } };
+  const offLabel = (z) => { try { const p = new Intl.DateTimeFormat('en-US', { timeZone: z === 'America/Vancouver' ? 'Etc/GMT+7' : z, timeZoneName: 'shortOffset' }).formatToParts(new Date()).find((x) => x.type === 'timeZoneName'); return p ? p.value.replace('GMT', 'GMT') : ''; } catch { return ''; } };
   $('tz').innerHTML = ZONES.map((z) => `<option value="${z}"${z === tz ? ' selected' : ''}>${z.split('/').pop().replace(/_/g, ' ')} (${offLabel(z)})</option>`).join('');
   $('tz').onchange = (e) => { tz = e.target.value; render(); if (chosen) showSummary(); };
 
-  const ymd = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
-  const fmtTime = (ms) => new Date(ms).toLocaleTimeString(LOC, { timeZone: tz, hour: 'numeric', minute: '2-digit' });
-  const fmtDate = (ms, o) => new Date(ms).toLocaleDateString(LOC, { timeZone: tz, ...o });
+  // B.C. dejó de cambiar la hora: Vancouver = UTC−7 fijo desde nov-2026 (los navegadores viejos dirían UTC−8).
+  const BC = Date.parse('2026-11-01T09:00:00Z') - 864e5;
+  const ez = (ms) => (tz === 'America/Vancouver' && ms >= BC ? 'Etc/GMT+7' : tz);
+  const ymd = (ms) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: ez(ms), year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms)).map((x) => [x.type, x.value])); return `${p.year}-${p.month}-${p.day}`; };
+  const fmtTime = (ms) => new Date(ms).toLocaleTimeString(LOC, { timeZone: ez(ms), hour: 'numeric', minute: '2-digit' });
+  const fmtDate = (ms, o) => new Date(ms).toLocaleDateString(LOC, { timeZone: ez(ms), ...o });
 
   let slots = [], minutes = 30, view = null, day = null, chosen = null;
   // Encabezado de días de la semana (lunes primero)

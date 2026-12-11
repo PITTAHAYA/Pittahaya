@@ -123,13 +123,12 @@ module.exports = async function handler(req, res) {
     if (!t.due_date) continue;
     const l = byId[t.lead_id] || {};
     const d = t.due_date.replace(/-/g, "");
-    const tm = timeFromTitle(t.title);
+    const at = gcal.titleInstant(t.title, t.due_date); // instante exacto: no depende de los datos de zona del teléfono
     const what = (t.title || "").replace(/^📅\s*(Reunión|Meeting)?:?\s*/i, "");
     lines.push("BEGIN:VEVENT", `UID:${t.id}@pittahaya.com`, `DTSTAMP:${stamp}`);
-    if (tm) {
-      const hh = String(tm.h).padStart(2, "0"), mm = String(tm.min).padStart(2, "0");
-      const endH = String((tm.h + 1) % 24).padStart(2, "0");
-      lines.push(`DTSTART;TZID=${tm.tz}:${d}T${hh}${mm}00`, `DTEND;TZID=${tm.tz}:${d}T${endH}${mm}00`);
+    if (at) {
+      const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+      lines.push(`DTSTART:${z(at)}`, `DTEND:${z(at + 60 * 60e3)}`);
     } else {
       const next = new Date(t.due_date + "T12:00:00Z"); next.setUTCDate(next.getUTCDate() + 1);
       lines.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, "")}`);
