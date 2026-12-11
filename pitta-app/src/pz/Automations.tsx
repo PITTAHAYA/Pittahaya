@@ -3,7 +3,7 @@
  * Nada nuevo envía al cliente sin aprobación; el único envío automático (seguimientos) está marcado como tal.
  */
 import { useEffect, useState } from 'react'
-import { api, toast } from './data'
+import { api, openClient, toast } from './data'
 
 type Cfg = {
   auto: { newLead: boolean; brief: boolean; briefHour: number; gcalSync: boolean }
@@ -47,6 +47,8 @@ export function AutomationsView() {
           desc={<>Clientes agendan solos en <a className="pz-link" href="/reservar" target="_blank" rel="noopener">pittahaya.com/reservar</a>, sin chocar con tu calendario. Apagada, la página dice que no hay horarios.</>} tag="Pública" />
       </div>
 
+      <PilotQueue on={c.autopilot} />
+
       <div className={`pz-card big ${b.enabled ? '' : 'pz-off'}`}>
         <div className="pz-cap">Horario de reservas · hora de Vancouver</div>
         <div className="pz-hours">
@@ -68,6 +70,35 @@ function Auto({ on, onChange, title, desc, tag, risk, disabled }: { on: boolean;
     <div className={`pz-auto ${on ? 'on' : ''}`}>
       <div className="pz-grow"><div className="pz-inline" style={{ gap: 10 }}><b>{title}</b><span className={`pz-tag ${risk ? 'risk' : ''}`}>{tag}</span></div><p>{desc}</p></div>
       <button role="switch" aria-checked={on} aria-label={title} disabled={disabled} className="pz-switch" onClick={() => onChange(!on)}><i /></button>
+    </div>
+  )
+}
+
+/** Qué va a enviar el autopiloto y a quién (pausable por persona). */
+function PilotQueue({ on }: { on: boolean }) {
+  const [st, setSt] = useState<any>(null)
+  const load = () => api({ action: 'autopilot-stats' }).then(setSt).catch(() => setSt({ upcoming: [], recent: [] }))
+  useEffect(() => { load() }, [on])
+  if (!st) return null
+  const up = (st.upcoming || []).slice(0, 8), rec = (st.recent || []).slice(0, 5)
+  const when = (iso: string) => new Date(iso).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })
+  return (
+    <div className={`pz-grid2 ${on ? '' : 'pz-off'}`} style={{ marginBottom: 16 }}>
+      <div className="pz-card">
+        <div className="pz-cap">Próximos seguimientos {on ? '' : '· en pausa'}</div>
+        {!up.length && <p className="pz-dim">Nadie en cola. Los leads nuevos entran solos.</p>}
+        {up.map((u: any) => (
+          <div key={u.id} className="pz-row static">
+            <button className="pz-grow" style={{ textAlign: 'left' }} onClick={() => openClient(u.id)}><b>{u.name}</b><small>Correo {u.step} de {u.totalSteps} · {u.paused ? 'pausado' : u.overdue ? 'sale en el próximo envío' : when(u.dueAt)}</small></button>
+            <button className="pz-act" onClick={() => api({ action: 'lead-autofollow' }, 'POST', { id: u.id, autofollow: !!u.paused }).then(() => { toast(u.paused ? 'Reanudado' : `${u.name.split(' ')[0]} fuera de la cadencia`); load() })}>{u.paused ? 'Reanudar' : 'Pausar'}</button>
+          </div>
+        ))}
+      </div>
+      <div className="pz-card">
+        <div className="pz-cap">Enviados recientemente</div>
+        {!rec.length && <p className="pz-dim">Aún no ha enviado ninguno.</p>}
+        {rec.map((r: any) => <button key={r.id + r.at} className="pz-row" onClick={() => openClient(r.id)}><span className="pz-grow"><b>{r.name}</b><small>Correo {r.step} · {r.at ? when(r.at) : ''}</small></span></button>)}
+      </div>
     </div>
   )
 }

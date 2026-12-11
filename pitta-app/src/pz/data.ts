@@ -43,6 +43,14 @@ export async function api(params: Record<string, string>, method = 'GET', body?:
   return j
 }
 
+/** Descarga un archivo autenticado (CSV de exportación) sin exponer el token en la URL. */
+export async function download(params: Record<string, string>, name: string) {
+  const t = token(); if (!t) return
+  const r = await fetch('/api/crm?' + new URLSearchParams(params), { headers: { Authorization: 'Bearer ' + t } })
+  if (!r.ok) throw new Error('No se pudo exportar')
+  const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = name; a.click()
+}
+
 /* ------------------------------------------------------------------ store */
 export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta' | 'auto'
 type S = {
@@ -103,7 +111,7 @@ export const logPayment = (l: Lead, amount: number) => {
   return act(async () => {
     await api({ action: 'lead', id: l.id }, 'PATCH', { amount_paid: total, payment_status: value > 0 && total >= value ? 'paid' : 'partial' })
     await api({ action: 'note', id: l.id }, 'POST', { content: `💰 Pago recibido: ${money(amount, cur(l))}`, author: 'Juan' })
-  }, '💰 Pago registrado')
+  }, 'Pago registrado')
 }
 export const addExpense = (b: Record<string, unknown>) => act(() => api({ action: 'expense' }, 'POST', b), '✓ Gasto guardado')
 export const createLead = (b: Record<string, unknown>) => act(() => api({ action: 'create-lead' }, 'POST', b), '✓ Cliente creado')

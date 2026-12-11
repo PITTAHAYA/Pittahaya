@@ -76,8 +76,6 @@ function ModeSwitch() {
           <span className="mode-label">{n.label}</span>
         </button>
       ))}
-      {/* Puente temporal: facturas y exportación aún viven en el CRM clásico. */}
-      {LIVE && <a className="mode-btn" href="/crm/index.html?classic=1" title="CRM clásico: facturas y exportar"><span className="mode-label">Avanzado</span></a>}
     </div>
   )
 }
@@ -117,7 +115,7 @@ function TopBar() {
           <kbd>⌘K</kbd>
         </button>
         <button
-          className="icon-btn glass"
+          className="icon-btn glass mute-btn"
           data-magnetic
           onClick={() => {
             setMuted(!muted)

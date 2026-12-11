@@ -84,9 +84,9 @@ export function FlowView() {
       <div className="pz-grid2">
         <div className="pz-card">
           <div className="pz-cap">Próximos 6 meses</div>
-          <div className="pz-table">
-            <div className="pz-tr head"><span>Mes</span><span>Entra (base)</span><span>Sale</span><span>Neto</span><span>Caja</span></div>
-            {model.rows.map((r) => <div key={r.k} className="pz-tr"><span>{MONTH(r.k)}</span><span className="mono">{money(r.base, 'USD', true)}</span><span className="mono pz-dim">{money(r.out, 'USD', true)}</span><span className={`mono ${r.net < 0 ? 'pink' : 'gold'}`}>{money(r.net, 'USD', true)}</span><span className="mono">{r.cash === null ? '—' : money(r.cash, 'USD', true)}</span></div>)}
+          <div className="pz-ftable">
+            <div className="pz-ftr head"><span>Mes</span><span>Entra (base)</span><span>Sale</span><span>Neto</span><span>Caja</span></div>
+            {model.rows.map((r) => <div key={r.k} className="pz-ftr"><span>{MONTH(r.k)}</span><span className="mono">{money(r.base, 'USD', true)}</span><span className="mono pz-dim">{money(r.out, 'USD', true)}</span><span className={`mono ${r.net < 0 ? 'pink' : 'gold'}`}>{money(r.net, 'USD', true)}</span><span className="mono">{r.cash === null ? '—' : money(r.cash, 'USD', true)}</span></div>)}
           </div>
         </div>
         <Recurring fin={fin} save={save} />
@@ -177,7 +177,7 @@ function FlowChart({ hist, rows, cash0 }: { hist: { month: string; revenue: numb
     </div>
   )
 }
-const Legend = () => <div className="pz-legend"><span><i style={{ background: '#ff4fa3' }} />Entra</span><span><i style={{ background: '#8c7bff' }} />Sale</span><span><i style={{ background: '#3df5ff' }} />Caja</span></div>
+const Legend = () => <div className="pz-flegend"><span><i style={{ background: '#ff4fa3' }} />Entra</span><span><i style={{ background: '#8c7bff' }} />Sale</span><span><i style={{ background: '#3df5ff' }} />Caja</span></div>
 function Kpi({ label, v, sub, tone }: { label: string; v: string; sub?: string; tone?: string }) { return <div className={`pz-kpi static ${tone || ''}`}><span className="pz-cap">{label}</span><b className="mono">{v}</b>{sub && <small>{sub}</small>}</div> }
 
 /* ============================================================ REPORTE FISCAL POR PERÍODO */

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { balance, createLead, cur, daysSince, flag, health, initials, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage } from './data'
+import { balance, createLead, cur, daysSince, flag, health, initials, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage, download, toast } from './data'
 
 /** Todos tus clientes, en un botón. Lista o tablero por etapa (arrastrar para mover). */
 export function ClientsView() {
@@ -18,7 +18,10 @@ export function ClientsView() {
       <div className="pz-pagehead">
         <div><div className="pz-cap">Clientes</div><h1 className="serif">{leads.length} personas, un solo lugar</h1></div>
         <div className="pz-seg">{(['list', 'board'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'list' ? 'Lista' : 'Tablero'}</button>)}</div>
-        <button className="pz-btn gold" onClick={() => setAdding(true)}>＋ Nuevo cliente</button>
+        <div className="pz-inline">
+          <button className="pz-btn" onClick={() => download({ action: 'export' }, `pittahaya-clientes-${new Date().toISOString().slice(0, 10)}.csv`).then(() => toast('CSV descargado')).catch(() => toast('No se pudo exportar', 'err'))}>Exportar CSV</button>
+          <button className="pz-btn gold" onClick={() => setAdding(true)}>＋ Nuevo cliente</button>
+        </div>
       </div>
       <div className="pz-filters">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por nombre, empresa, correo, teléfono…" />

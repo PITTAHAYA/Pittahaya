@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { FlowView, TaxPeriod } from './Money'
-import { addExpense, balance, cur, money, openClient, useP, type Country } from './data'
+import { InvoiceForm } from './Invoice'
+import { addExpense, api, balance, cur, loadAll, money, openClient, toast, useP, type Country } from './data'
 
 type T = 'overview' | 'flow' | 'payments' | 'taxes' | 'expenses'
 
@@ -115,6 +116,7 @@ function MonthChart({ months }: { months: { label: string; revenue: number; expe
 
 function Payments() {
   const leads = useP((s) => s.leads), invoices = useP((s) => s.invoices)
+  const [inv, setInv] = useState<string | null>(null), invLead = leads.find((l) => l.id === inv)
   const owed = leads.filter((l) => l.status === 'won' && balance(l) > 0).sort((a, b) => balance(b) - balance(a))
   const paid = leads.filter((l) => (Number(l.amount_paid) || 0) > 0).sort((a, b) => String(b.updated_at).localeCompare(String(a.updated_at))).slice(0, 12)
   return (
@@ -127,8 +129,9 @@ function Payments() {
         {paid.map((l) => <button key={l.id} className="pz-row" onClick={() => openClient(l.id)}><span className="pz-grow"><b>{l.name}</b><small>{l.payment_status}</small></span><span className="mono gold">{money(Number(l.amount_paid), cur(l))}</span></button>)}
       </div>
       <div className="pz-card">
-        <div className="pz-cap">Facturas</div>
-        {!invoices.length && <p className="pz-dim">Aún no hay facturas. Se crean desde la ficha de cada cliente.</p>}
+        <div className="pz-inline" style={{ justifyContent: 'space-between' }}><div className="pz-cap" style={{ margin: 0 }}>Facturas</div>
+          <select className="pz-mini" value="" onChange={(e) => e.target.value && setInv(e.target.value)}><option value="">＋ Nueva factura para…</option>{leads.filter((l) => l.status !== 'lost').map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}</select></div>
+        {!invoices.length && <p className="pz-dim">Aún no hay facturas.</p>}
         {invoices.slice(0, 40).map((v) => (
           <a key={v.id} className="pz-row" href={`/crm/invoice.html?invoice=${v.id}`} target="_blank" rel="noopener">
             <span className="mono pz-dim">{v.number}</span>
@@ -137,6 +140,7 @@ function Payments() {
           </a>
         ))}
       </div>
+      {invLead && <div className="pz-sheet fixed"><InvoiceForm l={invLead} done={() => setInv(null)} /></div>}
     </div>
   )
 }
@@ -146,7 +150,7 @@ function Tax({ c }: { c: Country }) {
   const rate = c.taxRate < 1 ? Math.round(c.taxRate * 100) : c.taxRate
   return (
     <div className="pz-card">
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}><b className="serif" style={{ fontSize: 22 }}>{c.flag} {c.name}</b><span className="pz-cap" style={{ color: c.registered ? '#3df5ff' : '#ffc56b' }}>{c.registered ? 'Registrado' : 'Sin registro'}</span></div>
+      <div style={{ display: 'flex', justifyContent: 'space-between' }}><b className="serif" style={{ fontSize: 22 }}>{c.flag} {c.name}</b><label className="pz-inline pz-cap" style={{ color: c.registered ? '#3df5ff' : '#ffc56b', gap: 8, cursor: 'pointer' }}>{c.registered ? 'Registrado' : 'Sin registro'}<button role="switch" aria-checked={c.registered} aria-label={`Registrado para ${c.taxName}`} className="pz-switch" onClick={() => api({ action: 'settings' }, 'PATCH', { country: c.code, registered: !c.registered }).then(() => { toast(c.registered ? 'Marcado sin registro' : `Registrado para ${c.taxName}`); loadAll() }).catch((e) => toast(e.message, 'err'))}><i /></button></label></div>
       {c.threshold > 0 && (
         <div style={{ margin: '14px 0' }}>
           <div className="pz-dim">Umbral de registro de {c.taxName} (12 meses)</div>
@@ -185,6 +189,7 @@ function Expenses() {
           <label className="pz-dim"><input type="checkbox" checked={f.recurring} onChange={(e) => setF({ ...f, recurring: e.target.checked })} /> Se repite cada mes</label>
           <button className="pz-btn gold">Guardar gasto</button>
         </form>
+        <button className="pz-btn" style={{ marginTop: 12 }} onClick={() => api({ action: 'recurring' }, 'POST', { month }).then((r) => { toast(r.created ? `${r.created} gasto${r.created > 1 ? 's' : ''} fijo${r.created > 1 ? 's' : ''} agregado${r.created > 1 ? 's' : ''} a este mes` : r.message || 'Los gastos fijos de este mes ya están'); loadAll() }).catch((e) => toast(e.message, 'err'))}>Cargar gastos fijos de este mes</button>
         <div className="pz-cap" style={{ marginTop: 18 }}>En qué se va tu dinero</div>
         {byCat.map(([k, v]) => <div key={k} className="pz-hbar"><span>{k}</span><i style={{ width: (v / (byCat[0][1] || 1)) * 100 + '%', background: '#ff2e7e' }} /><b className="mono">{money(v)}</b></div>)}
       </div>

@@ -27,7 +27,7 @@ export function AgendaView() {
           const list = meetings.filter((m) => m.due_date === d), dt = new Date(d + 'T12:00')
           const gl = gcal.events.filter((e) => e.date === d)
           return (
-            <div key={d} className={`pz-day ${i === 0 ? 'today' : ''} ${dt.getDay() % 6 === 0 ? 'weekend' : ''}`}>
+            <div key={d} className={`pz-day ${i === 0 ? 'today' : ''} ${dt.getDay() % 6 === 0 ? 'weekend' : ''} ${list.length || gl.length ? 'has' : ''}`}>
               <div className="pz-dayhead"><span>{dt.toLocaleDateString('es', { weekday: 'short' })}</span><b>{dt.getDate()}</b></div>
               {list.map((m) => <button key={m.id} className="pz-event" onClick={() => openClient(m.lead_id)}><b>{(m.time ? m.time + ' · ' : '') + (m.label || m.title.replace(/^📅\s*/, ''))}</b><small>{m.lead?.name}</small></button>)}
               {gl.map((e) => { const l = leadForEvent(e); return <a key={e.id} className="pz-event g" href={l ? undefined : e.link} target="_blank" rel="noopener" onClick={(ev) => { if (l) { ev.preventDefault(); openClient(l.id) } }}><b>{e.time ? e.time + ' · ' : ''}{e.title}</b><small>{l ? l.name : 'Google Calendar'}</small></a> })}

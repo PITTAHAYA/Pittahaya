@@ -6,7 +6,7 @@
   <meta name="rights" content="Diseño, textos, demos, marca, imágenes y experiencia digital protegidos por derechos de autor. Prohibida su reproducción o uso no autorizado." />
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex, nofollow, noarchive">
-<title>Pittahaya CRM · Factura</title>
+<title>Factura · PITTA</title>
 <script src="https://unpkg.com/@supabase/supabase-js@2.119.0/dist/umd/supabase.js" integrity="sha384-uteMfOloLDGt042uDz+xHGF3ym63/WQ6rFq7murQRG8Ih7QrXGEGNtWd8688sb4O" crossorigin="anonymous"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Manrope:wght@400;500;600;700&display=swap');
@@ -76,20 +76,31 @@
     .row-del, .add-line { display:none !important; }
   }
   @media (max-width:680px){ .inv-parties{ grid-template-columns:1fr; } .inv-bottom{ flex-direction:column; } .inv-totals{ width:100%; } .invoice{ padding:30px 22px; } }
+
+  /* Alrededor del papel: el universo PITTA (no se imprime). El documento sigue blanco para el cliente. */
+  @media screen {
+    body { background: radial-gradient(900px 600px at 20% -10%, rgba(255,46,126,.18), transparent 60%), radial-gradient(800px 600px at 110% 20%, rgba(140,123,255,.14), transparent 60%), #05060a; color-scheme: dark; min-height: 100vh; }
+    .controls { position: sticky; top: 12px; z-index: 5; padding: 8px; border-radius: 18px; background: rgba(14,15,26,.72); border: 1px solid rgba(255,255,255,.08); backdrop-filter: blur(18px); }
+    .ctrl-btn, .doc-type { background: rgba(255,255,255,.04); color: #f4f1f8; border: 1px solid rgba(255,255,255,.1); border-radius: 12px; transition: border-color .25s, box-shadow .25s; }
+    .ctrl-btn:hover { border-color: rgba(255,79,163,.6); }
+    .ctrl-btn.primary { background: linear-gradient(90deg,#ff2e7e,#ff4fa3); color: #fff; border-color: transparent; box-shadow: 0 8px 30px rgba(255,46,126,.35); }
+    #saveStatus { color: rgba(244,241,248,.6) !important; }
+    .invoice { border-radius: 14px; border: 0; box-shadow: 0 30px 90px rgba(0,0,0,.55), 0 0 0 1px rgba(255,255,255,.06); }
+  }
 </style>
 </head>
 <body>
 
 <div class="controls">
-  <a class="ctrl-btn" id="backLink" href="/crm/index.html">← Volver</a>
+  <a class="ctrl-btn" id="backLink" href="/crm/pitta/">← Volver a PITTA</a>
   <select class="doc-type" id="docType" onchange="setDocType()">
     <option value="FACTURA">Factura</option>
     <option value="RECIBO">Recibo</option>
   </select>
   <div class="spacer"></div>
   <span id="saveStatus" style="font-size:12.5px;color:var(--muted)"></span>
-  <button class="ctrl-btn" id="saveBtn" onclick="saveInvoice()">💾 Guardar factura</button>
-  <button class="ctrl-btn primary" onclick="window.print()">🖨️ Imprimir / Guardar PDF</button>
+  <button class="ctrl-btn" id="saveBtn" onclick="saveInvoice()">Guardar cambios</button>
+  <button class="ctrl-btn primary" onclick="window.print()">Imprimir o guardar PDF</button>
 </div>
 
 <div class="invoice" id="invoice">
@@ -129,7 +140,7 @@ const I18N = {
     smallSupplier:(flag,country,tax)=>`${flag} Pittahaya es pequeño proveedor en ${country}: no se cobra ${tax} en este documento.`,
     smallSaved:(flag,tax)=>`${flag} Documento sin ${tax} (pequeño proveedor).`,
     footer:'Pittahaya · pittahaya.com · Documento generado desde el CRM',
-    savedAs:'✓ Guardada como', saveBtn:'💾 Guardar factura', saving:'Guardando…', savedBtn:'💾 Guardada',
+    savedAs:'✓ Guardada como', saveBtn:'Guardar cambios', saving:'Guardando…', savedBtn:'Guardada',
     saveFail:'No se pudo guardar: '
   },
   en: {
@@ -144,7 +155,7 @@ const I18N = {
     smallSupplier:(flag,country,tax)=>`${flag} Pittahaya is a small supplier in ${country}: no ${tax} is charged on this document.`,
     smallSaved:(flag,tax)=>`${flag} Document without ${tax} (small supplier).`,
     footer:'Pittahaya · pittahaya.com · Generated from the CRM',
-    savedAs:'✓ Saved as', saveBtn:'💾 Save invoice', saving:'Saving…', savedBtn:'💾 Saved',
+    savedAs:'✓ Saved as', saveBtn:'Save changes', saving:'Saving…', savedBtn:'Saved',
     saveFail:'Could not save: '
   }
 };
@@ -179,19 +190,19 @@ async function init() {
     if (invoiceId) {
       const data = await api({ action: 'invoice', id: invoiceId });
       savedInvoice = data.invoice;
-      document.getElementById('backLink').href = savedInvoice.lead_id ? '/crm/lead.html?id=' + savedInvoice.lead_id : '/crm/index.html';
+      document.getElementById('backLink').href = '/crm/pitta/' + (savedInvoice.lead_id ? '?client=' + savedInvoice.lead_id : '');
       renderSaved();
       return;
     }
     // Modo 2: emitir una factura nueva desde un lead.
     if (!leadId) { window.location.href = '/crm/index.html'; return; }
-    document.getElementById('backLink').href = '/crm/lead.html?id=' + leadId;
+    document.getElementById('backLink').href = '/crm/pitta/?client=' + leadId;
     const data = await api({ action: 'lead', id: leadId });
     lead = data.lead;
     render();
   } catch (e) {
     document.getElementById('invoice').innerHTML =
-      '<div style="text-align:center;color:#b91c1c;padding:40px">Error: ' + esc(e.message||e) + ' &nbsp; <a href="/crm/index.html" style="color:var(--gold)">Volver</a></div>';
+      '<div style="text-align:center;color:#b91c1c;padding:40px">Error: ' + esc(e.message||e) + ' &nbsp; <a href="/crm/pitta/" style="color:var(--gold)">Volver</a></div>';
   }
 }
 
@@ -314,7 +325,7 @@ function setDocType() {
   const v = document.getElementById('docType').value;
   const t = document.getElementById('docTitle');
   if (t) t.textContent = (v === 'RECIBO') ? L.receipt : L.invoice;
-  document.title = 'Pittahaya CRM · ' + (v === 'RECIBO' ? 'Recibo' : 'Factura');
+  document.title = (v === 'RECIBO' ? 'Recibo' : 'Factura') + ' · PITTA';
 }
 
 // Guardar la factura como respaldo contable (asigna número secuencial).

@@ -307,7 +307,7 @@ const sendAdminNotification = async (lead, leadId) => {
 
   const toEmail = process.env.LEAD_TO_EMAIL || "jfmcorp@jfmcorporation.com";
   const fromEmail = process.env.LEAD_FROM_EMAIL || "Pittahaya <hola@jfmcorporation.com>";
-  const crmUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.pittahaya.com"}/crm/lead.html?id=${encodeURIComponent(leadId || "")}`;
+  const crmUrl = `${process.env.NEXT_PUBLIC_SITE_URL || "https://www.pittahaya.com"}/crm/pitta/?client=${encodeURIComponent(leadId || "")}`;
   const priorityLabel = { hot: "Hot", warm: "Warm", cold: "Cold" }[lead.priority] || "Cold";
 
   const safe = Object.fromEntries(Object.entries(lead).map(([key, value]) => [key, escapeHtml(value)]));

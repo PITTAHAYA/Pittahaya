@@ -136,8 +136,8 @@ module.exports = async function handler(req, res) {
       lines.push(`DTSTART;VALUE=DATE:${d}`, `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replace(/-/g, "")}`);
     }
     lines.push(fold(`SUMMARY:${esc("Pittahaya · " + (l.name || "Cliente") + (l.company && l.company !== "—" ? " (" + l.company + ")" : ""))}`),
-      fold(`DESCRIPTION:${esc([what, l.phone && "Tel: " + l.phone, l.email && "Email: " + l.email, `CRM: https://${host}/crm/lead.html?id=${t.lead_id}`].filter(Boolean).join("\n"))}`),
-      `URL:https://${host}/crm/lead.html?id=${t.lead_id}`,
+      fold(`DESCRIPTION:${esc([what, l.phone && "Tel: " + l.phone, l.email && "Email: " + l.email, `CRM: https://${host}/crm/pitta/?client=${t.lead_id}`].filter(Boolean).join("\n"))}`),
+      `URL:https://${host}/crm/pitta/?client=${t.lead_id}`,
       `STATUS:${t.completed ? "CANCELLED" : "CONFIRMED"}`,
       "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reunión en 30 minutos", "TRIGGER:-PT30M", "END:VALARM",
       "END:VEVENT");

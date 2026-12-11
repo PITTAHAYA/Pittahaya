@@ -1,3 +1,4 @@
+import { InvoiceForm } from './Invoice'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { localZoneName, wallIn } from './time'
@@ -24,7 +25,7 @@ export function Client360() {
 
 function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const [tab, setTab] = useState<Tab>('sum')
-  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit'>(null)
+  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv'>(null)
   useEffect(() => { setTab('sum'); setModal(null) }, [l.id])
   const compose = useP((s) => s.compose)
   useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : 'mail'); if (compose.intent === 'meet') useP.setState({ compose: null }) } }, [compose, l.id])
@@ -54,12 +55,12 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
       </div>
 
       <div className="pz-actions">
-        {l.email && <button onClick={() => setModal('mail')}>✉ Correo</button>}
-        {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener">◔ WhatsApp</a>}
-        {l.phone && <a href={`tel:${l.phone}`}>☏ Llamar</a>}
-        <button onClick={() => setModal('meet')}>📅 Agendar</button>
-        <button onClick={() => setModal('pay')}>💰 Pago</button>
-        <button onClick={() => setModal('edit')}>✎ Editar</button>
+        {l.email && <button onClick={() => setModal('mail')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m4 7 8 6 8-6" /></svg> Correo</button>}
+        {wa && <a href={`https://wa.me/${wa}`} target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z" /></svg> WhatsApp</a>}
+        {l.phone && <a href={`tel:${l.phone}`}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" /></svg> Llamar</a>}
+        <button onClick={() => setModal('meet')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M8 3v4M16 3v4M3.5 10h17" /></svg> Agendar</button>
+        <button onClick={() => setModal('pay')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5" /><circle cx="12" cy="12" r="2.6" /></svg> Pago</button>
+        <button onClick={() => setModal('edit')}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg> Editar</button>
       </div>
 
       <section className="pz-money3">
@@ -120,7 +121,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
           {d?.invoices.map((v) => <a key={v.id} className="pz-row" href={`/crm/invoice.html?invoice=${v.id}`} target="_blank" rel="noopener"><span className="mono pz-dim">{v.number}</span><span className="pz-grow"><b>{v.issue_date}</b><small>{v.status}</small></span><span className="mono">{money(v.total, v.currency)}</span></a>)}
           <div className="pz-inline">
             <button className="pz-btn gold" onClick={() => setModal('pay')}>Registrar pago</button>
-            <a className="pz-btn" href={`/crm/invoice.html?id=${l.id}`} target="_blank" rel="noopener">Crear factura</a>
+            <button className="pz-btn" onClick={() => setModal('inv')}>Crear factura</button>
           </div>
         </section>
       )}
@@ -135,6 +136,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
             {modal === 'meet' && <MeetForm l={l} done={() => setModal(null)} />}
             {modal === 'mail' && <MailForm l={l} done={() => setModal(null)} />}
             {modal === 'pay' && <PayForm l={l} done={() => setModal(null)} />}
+            {modal === 'inv' && <InvoiceForm l={l} done={() => setModal(null)} />}
             {modal === 'edit' && <EditForm l={l} done={() => setModal(null)} />}
           </motion.div>
         )}
