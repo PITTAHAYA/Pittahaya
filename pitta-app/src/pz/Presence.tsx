@@ -22,7 +22,7 @@ export function PittaPresence() {
   useEffect(() => { loadGcal(); const t = setInterval(loadGcal, 300e3); return () => clearInterval(t) }, [])
   useEffect(() => { loadInbox(); const v = new URLSearchParams(location.search).get('view'); const cl = new URLSearchParams(location.search).get('client'); if (cl) setTimeout(() => openClient(cl), 600); if (v && ['mail', 'clients', 'agenda', 'finance', 'pitta', 'auto'].includes(v)) useP.setState({ view: v as any }); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
   const es = lang === 'es'
-  const h = guayaquilHour()
+  const h = new Date().getHours() // hora del lugar donde estás (Ecuador, Vancouver, donde sea)
   const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
 
   // Briefing en una frase: qué hacer hoy, nuevos, riesgo y lo que entra esta semana. Solo datos reales.
@@ -41,6 +41,57 @@ export function PittaPresence() {
     if (week) p.push(es ? `${money(week)} entran esta semana` : `${money(week)} due this week`)
     return p.length ? p.join(' · ') + '.' : es ? 'Todo en orden. Yo vigilo.' : "All clear. I'm watching."
   }, [loaded, leads, meetings, es, inbox])
+
+  // Saludo hablado al entrar: una vez por sesión, cuando ya leí el negocio. Los navegadores solo dejan hablar
+  // después de un toque/tecla; si aún no lo hubo, espero al primero (la pantalla de inicio suele darlo).
+  const greeted = useRef(false)
+  useEffect(() => {
+    if (!loaded || booting || greeted.current || sessionStorage.getItem('pitta_greeted')) return
+    const voiceOn = localStorage.getItem('pitta_greet_voice') !== '0'
+    const script = () => {
+      const active = leads.filter((l) => l.status !== 'lost').length
+      const fresh = leads.filter((l) => l.status === 'new')
+      const today = meetings.filter((m) => daysUntil(m.due_date) === 0).sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')))
+      const replies = inbox.messages.filter((m) => m.lead && m.unread).length
+      const owed = leads.filter((l) => l.status === 'won' && balance(l) > 0)
+      const owedSum = owed.reduce((a, l) => a + balance(l), 0)
+      const risk = leads.filter((l) => health(l) === 'risk' && l.status !== 'won' && l.status !== 'lost').sort((a, b) => (Number(b.deal_value) || 0) - (Number(a.deal_value) || 0))
+      const first = (n: string) => String(n || '').split(' ')[0]
+      const s: string[] = [`${hi}, Juan.`]
+      if (es) {
+        s.push(`Tienes ${active} cliente${active === 1 ? '' : 's'} activo${active === 1 ? '' : 's'}.`)
+        if (fresh.length) s.push(`${fresh.length === 1 ? 'Un lead nuevo espera' : fresh.length + ' leads nuevos esperan'} tu respuesta${fresh.length <= 2 ? ': ' + fresh.map((l) => first(l.name)).join(' y ') : ''}.`)
+        if (replies) s.push(`${replies === 1 ? 'Un cliente te respondió' : replies + ' clientes te respondieron'} por correo.`)
+        if (today.length) s.push(`Hoy tienes ${today.length === 1 ? 'una reunión' : today.length + ' reuniones'}${today[0].time ? ', la primera a las ' + today[0].time : ''}${today[0].lead ? ' con ' + first(today[0].lead.name) : ''}.`)
+        else s.push('Hoy no tienes reuniones.')
+        if (owedSum) s.push(`Te deben ${money(owedSum)}.`)
+        if (risk.length) s.push(`Ojo con ${first(risk[0].name)}: se está enfriando.`)
+        else if (!fresh.length && !replies) s.push('Todo está en orden. Yo vigilo.')
+      } else {
+        s.push(`You have ${active} active client${active === 1 ? '' : 's'}.`)
+        if (fresh.length) s.push(`${fresh.length === 1 ? 'One new lead is' : fresh.length + ' new leads are'} waiting for you.`)
+        if (replies) s.push(`${replies} client${replies === 1 ? '' : 's'} replied by email.`)
+        if (today.length) s.push(`${today.length} meeting${today.length === 1 ? '' : 's'} today${today[0].time ? ', first at ' + today[0].time : ''}.`)
+        if (owedSum) s.push(`You're owed ${money(owedSum)}.`)
+        if (risk.length) s.push(`Watch ${first(risk[0].name)}: going cold.`)
+      }
+      return s.join(' ')
+    }
+    const go = () => {
+      if (greeted.current) return
+      greeted.current = true; sessionStorage.setItem('pitta_greeted', '1')
+      const text = script()
+      useP.setState((st) => ({ chat: [...st.chat, { who: 'pitta', text }] }))
+      if (voiceOn) speak(text, es ? 'es' : 'en')
+    }
+    // Espero un instante a que llegue la bandeja para contar respuestas reales.
+    const wait = setTimeout(() => {
+      if ((navigator as any).userActivation?.hasBeenActive) return go()
+      const once = () => { removeEventListener('pointerdown', once); removeEventListener('keydown', once); go() }
+      addEventListener('pointerdown', once); addEventListener('keydown', once)
+    }, inbox.state === 'idle' || inbox.state === 'loading' ? 2500 : 600)
+    return () => clearTimeout(wait)
+  }, [loaded, booting, inbox.state])
 
   const last = [...chat].reverse().find((m) => m.who === 'pitta')
   const send = async (text: string, voice = false) => {

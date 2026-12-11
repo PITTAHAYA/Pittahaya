@@ -93,10 +93,13 @@ export function Boot({ ready }: { ready: boolean }) {
         setVideo(true)
         const v = videoRef.current
         v.currentTime = 0
-        await v.play().catch(() => undefined)
-        await new Promise<void>((res, rej) => {
+        // Si el navegador bloquea el video (Safari/celular), seguimos sin él; nunca esperar para siempre.
+        const played = await v.play().then(() => true).catch(() => false)
+        if (played) await new Promise<void>((res, rej) => {
           v.onended = () => res()
-          signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')))
+          const cap = setTimeout(res, (Number.isFinite(v.duration) && v.duration > 0 ? v.duration * 1000 : 9000) + 1500)
+          v.onerror = () => { clearTimeout(cap); res() }
+          signal.addEventListener('abort', () => { clearTimeout(cap); rej(new DOMException('aborted', 'AbortError')) })
         })
         gsap.to(v, { opacity: 0, duration: 0.4 })
         await wait(350, signal)

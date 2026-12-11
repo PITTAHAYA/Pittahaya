@@ -33,6 +33,7 @@ export function AutomationsView() {
       {!c.telegram && <div className="pz-alert warn"><i />Telegram no está configurado: los avisos de PITTA no tienen a dónde llegar.</div>}
 
       <div className="pz-autos">
+        <GreetVoice />
         <Auto on={c.auto.newLead} disabled={busy} onChange={(v) => save({ auto: { newLead: v } })} title="Lead nuevo → resumen y borrador"
           desc="Cuando entra un lead, PITTA te escribe por Telegram quién es y te deja listo el primer correo. Tú lo apruebas." tag="Pide aprobación" />
         <Auto on={c.auto.brief} disabled={busy} onChange={(v) => save({ auto: { brief: v } })} title="Informe de la mañana"
@@ -101,4 +102,11 @@ function PilotQueue({ on }: { on: boolean }) {
       </div>
     </div>
   )
+}
+
+/** Saludo hablado al entrar: preferencia de este dispositivo (en el celular quizá prefieras silencio). */
+function GreetVoice() {
+  const [on, setOn] = useState(localStorage.getItem('pitta_greet_voice') !== '0')
+  return <Auto on={on} onChange={(v) => { localStorage.setItem('pitta_greet_voice', v ? '1' : '0'); setOn(v); toast(v ? 'PITTA te saludará en voz alta al entrar' : 'Saludo solo en texto') }} title="Saludo y resumen al entrar"
+    desc="Al abrir PITTA te saluda según tu hora y te dice cuántos clientes tienes, quién espera respuesta, tus reuniones de hoy y cuánto te deben. Una vez por sesión." tag="Este dispositivo" />
 }
