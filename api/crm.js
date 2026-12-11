@@ -1692,6 +1692,12 @@ module.exports = async function handler(req, res) {
   }
 
   if (rateLimited(req)) return res.status(429).json({ error: 'Demasiadas solicitudes. Espera un minuto.' });
+  if (req.method === 'GET' && req.query.action === 'gmail-callback') {
+    const gm = require('../lib/gmail.js');
+    const back = (q) => { res.statusCode = 302; res.setHeader('Location', '/crm/pitta/?gmail=' + q); return res.end(); };
+    if (!gm.checkState(req.query.state) || !req.query.code) return back('error');
+    try { await gm.exchange(supabase, String(req.query.code)); return back('ok'); } catch (e) { console.error('gmail_cb', e.message); return back('error'); }
+  }
   // Cuerpo máximo para escrituras (evita payloads gigantes).
   if (req.method !== 'GET' && Number(req.headers['content-length'] || 0) > 200 * 1024) return res.status(413).json({ error: 'Solicitud demasiado grande' });
 
@@ -1735,6 +1741,20 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
     if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
+    if (action && action.startsWith('gmail-')) {
+      if (req.crmRole !== 'admin') return res.status(403).json({ error: 'Solo Juan' });
+      const gm = require('../lib/gmail.js');
+      if (req.method === 'GET'  && action === 'gmail-connect') return res.status(200).json(gm.configured() ? { url: gm.authUrl() } : { error: 'Faltan GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET en Vercel' });
+      if (req.method === 'GET'  && action === 'gmail-inbox') { try { return res.status(200).json(await gm.inbox(supabase)); } catch (e) { console.error('gmail_inbox', e.message); return res.status(200).json({ connected: true, error: 'No pude leer Gmail ahora', messages: [] }); } }
+      if (req.method === 'POST' && action === 'gmail-reply') {
+        const b = req.body || {}, body = String(b.body || '').trim();
+        if (!/^[\w-]{6,40}$/.test(String(b.id || '')) || !body) return res.status(400).json({ error: 'Falta correo o texto' });
+        const r = await gm.reply(supabase, { id: b.id, body });
+        if (isUuid(b.lead_id)) await supabase.from('lead_notes').insert({ lead_id: b.lead_id, author: 'PITTA', content: `✉️ Correo enviado (Gmail)\nAsunto: Re: ${sanitize(r.subject, 200)}\n\n${body.slice(0, 6000)}` });
+        return res.status(200).json({ ok: true });
+      }
+      if (req.method === 'POST' && action === 'gmail-disconnect') { await gm.setCfg(supabase, null); return res.status(200).json({ ok: true }); }
+    }
     if (req.method === 'POST' && action === 'pitta-approve') return await postPittaApprove(req, res);
     if (req.method === 'POST' && action === 'pitta-telegram-setup') return await postPittaTelegramSetup(req, res);
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);

@@ -6,16 +6,18 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { T } from '../design-tokens'
 import { useStore } from '../store/useStore'
-import { approve, askPitta, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP } from './data'
+import { approve, askPitta, loadInbox, toast, balance, daysUntil, guayaquilHour, health, listen, money, speak, useP } from './data'
 
 export function PittaPresence() {
   const booting = useStore((s) => s.booting)
   const lang = useStore((s) => s.lang) === 'en' ? 'en' : 'es'
-  const { leads, meetings, mood, chat, loaded, aiOn } = useP()
+  const { leads, meetings, mood, chat, loaded, aiOn, inbox } = useP()
   const [q, setQ] = useState(''), [open, setOpen] = useState(false), [mic, setMic] = useState(false)
   const inp = useRef<HTMLInputElement>(null)
   // Cualquier respuesta (desde aquí o desde ⌘K) se muestra junto al orbe.
   useEffect(() => { if (chat.length) setOpen(true) }, [chat.length])
+  // La bandeja se lee al arrancar para que el briefing cuente respuestas reales; el aviso de conexión vuelve de Google.
+  useEffect(() => { loadInbox(); const q = new URLSearchParams(location.search).get('gmail'); if (q) { toast(q === 'ok' ? 'Gmail conectado' : 'No se pudo conectar Gmail', q === 'ok' ? 'ok' : 'err'); history.replaceState(null, '', location.pathname) } }, [])
   const es = lang === 'es'
   const h = guayaquilHour()
   const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
@@ -30,10 +32,12 @@ export function PittaPresence() {
     const p: string[] = []
     if (today) p.push(es ? `${today} reunión${today > 1 ? 'es' : ''} hoy` : `${today} meeting${today > 1 ? 's' : ''} today`)
     if (fresh) p.push(es ? `${fresh} lead${fresh > 1 ? 's' : ''} por responder` : `${fresh} lead${fresh > 1 ? 's' : ''} to answer`)
+    const replies = inbox.messages.filter((m) => m.lead && m.unread).length
+    if (replies) p.push(es ? `${replies} respuesta${replies > 1 ? 's' : ''} de clientes` : `${replies} client repl${replies > 1 ? 'ies' : 'y'}`)
     if (risk) p.push(es ? `${risk} en riesgo` : `${risk} at risk`)
     if (week) p.push(es ? `${money(week)} entran esta semana` : `${money(week)} due this week`)
     return p.length ? p.join(' · ') + '.' : es ? 'Todo en orden. Yo vigilo.' : "All clear. I'm watching."
-  }, [loaded, leads, meetings, es])
+  }, [loaded, leads, meetings, es, inbox])
 
   const last = [...chat].reverse().find((m) => m.who === 'pitta')
   const send = async (text: string, voice = false) => {

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { approve, askPitta, daysSince, daysUntil, flag, health, openClient, scheduleMeeting, useP, type Lead } from './data'
 import { LeadRow } from './LeadRow'
+import { InboxCard } from './Inbox'
 
 /* ------------------------------------------------------------------ AGENDA */
 export function AgendaView() {
@@ -56,7 +57,8 @@ export function MailView() {
   )
   return (
     <div className="pz-wrap">
-      <div className="pz-pagehead"><div><div className="pz-cap">Correos</div><h1 className="serif">A quién escribir hoy</h1></div></div>
+      <div className="pz-pagehead"><div><div className="pz-cap">Correos</div><h1 className="serif">Tu bandeja, con contexto</h1></div></div>
+      <InboxCard />
       {!!pending.length && (
         <div className="pz-card" style={{ marginBottom: 16 }}>
           <div className="pz-cap">Borradores de PITTA esperando tu aprobación</div>

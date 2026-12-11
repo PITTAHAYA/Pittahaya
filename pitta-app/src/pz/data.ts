@@ -46,9 +46,9 @@ export type View = 'world' | 'clients' | 'agenda' | 'mail' | 'finance' | 'pitta'
 type S = {
   view: View; leads: Lead[]; meetings: Meeting[]; countries: Country[]; months: Month[]; invoices: any[]; expenses: any[]
   loaded: boolean; selected: string | null; detail: Detail | null; hover: string | null; aiOn: boolean | null
-  chat: Msg[]; compose: { id: string; intent: string } | null; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
+  chat: Msg[]; inbox: Inbox; compose: { id: string; intent: string } | null; mood: 'idle' | 'thinking' | 'speaking'; toasts: { id: number; text: string; tone: 'ok' | 'err' }[]; search: boolean
 }
-export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], compose: null, mood: 'idle', toasts: [], search: false }))
+export const useP = create<S>(() => ({ view: 'world', leads: [], meetings: [], countries: [], months: [], invoices: [], expenses: [], loaded: false, selected: null, detail: null, hover: null, aiOn: null, chat: [], inbox: { state: 'idle', messages: [] }, compose: null, mood: 'idle', toasts: [], search: false }))
 const set = useP.setState
 let tid = 0
 export function toast(text: string, tone: 'ok' | 'err' = 'ok') {
@@ -208,4 +208,25 @@ function flyTo(id: string) {
 export function closeClient() {
   set({ selected: null, detail: null })
   Promise.all([import('../store/useStore'), import('../lib/director')]).then(([st, dr]) => { if (st.useStore.getState().view === 'galaxy' && !st.useStore.getState().selectedId) dr.director.home(1.4) })
+}
+
+/* ------------------------------------------------------------------ Gmail (módulo 4) */
+export type Mail = { id: string; thread: string; from: string; from_email: string; subject: string; snippet: string; date: string; unread: boolean; kind: 'cliente' | 'pago' | 'reunion' | 'posible-lead' | 'aviso' | 'otro'; lead: { id: string; name: string; company?: string; status: string } | null }
+export type Inbox = { state: 'idle' | 'loading' | 'off' | 'unconfigured' | 'ok' | 'error'; email?: string; messages: Mail[]; error?: string }
+export async function loadInbox() {
+  if (!useP.getState().inbox.messages.length) set({ inbox: { ...useP.getState().inbox, state: 'loading' } })
+  try {
+    const r = await api({ action: 'gmail-inbox' })
+    set({ inbox: r.connected ? { state: r.error ? 'error' : 'ok', email: r.email, messages: r.messages || [], error: r.error } : { state: r.configured ? 'off' : 'unconfigured', messages: [] } })
+  } catch { set({ inbox: { state: 'error', messages: [], error: 'Sin conexión con el CRM' } }) }
+}
+export async function connectGmail() {
+  const r = await api({ action: 'gmail-connect' })
+  if (r.url) location.href = r.url; else toast(r.error || 'No se pudo iniciar la conexión', 'err')
+}
+/** Envía la respuesta en el mismo hilo. Solo se llama desde el botón Enviar (aprobación de Juan). */
+export async function replyMail(m: Mail, body: string) {
+  await api({ action: 'gmail-reply' }, 'POST', { id: m.id, body, lead_id: m.lead?.id })
+  toast('Respuesta enviada desde tu Gmail')
+  set((s) => ({ inbox: { ...s.inbox, messages: s.inbox.messages.map((x) => (x.id === m.id ? { ...x, unread: false, replied: true } as Mail : x)) } }))
 }
