@@ -432,3 +432,12 @@ a{ color:inherit; }
 .of__para{ list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; gap:8px; }
 .of__para li{ padding:9px 14px; border-radius:100px; border:1px solid rgba(244,239,230,.14); background:rgba(244,239,230,.03); font-size:14px; color:rgba(244,239,230,.85); }
 @media (max-width:760px){ .of__para li{ font-size:13px; padding:7px 11px; } }
+
+/* La prueba en computadora: los dos clientes reales arriba, las siete marcas debajo */
+@media (min-width:1080px){
+  .of__riel--obras{ width:var(--env); margin-inline:auto; grid-auto-flow:row; grid-template-columns:repeat(14,minmax(0,1fr)); }
+  .of__riel--obras .of__obra{ grid-column:span 2; }
+  .of__riel--obras .of__obra--real{ grid-column:span 7; }
+  .of__riel--obras .of__obra img{ height:250px; aspect-ratio:auto; }
+  .of__riel--obras .of__obra--real img{ height:300px; object-position:50% 0; }
+}

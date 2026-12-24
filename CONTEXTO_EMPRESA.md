@@ -81,9 +81,10 @@ Restaurantes · Clínicas y salud · Tiendas y e-commerce · Servicios y consult
 ### Oferta especial vigente
 **Clientes fundadores / Founding clients:** cupos limitados, precio especial de lanzamiento a cambio de un testimonio honesto y usar el proyecto como caso de estudio. Beneficios: precio fundador, atención prioritaria, trato directo con quien diseña, revisiones «hasta que te convenza», sin compromiso.
 
-### Portafolio (6 demos navegables — marcas ficticias de muestra)
+### Portafolio (9 mundos: 2 clientes reales, Calzatodos Group y Sunflower Florist, y 7 demos navegables — marcas ficticias de muestra)
 | Demo | Dirección | Para qué |
 |---|---|---|
+| **JFM** Titanium Eternity (`/jfm/`) | Alta relojería | Producto de lujo que se abre pieza por pieza y se toca |
 | Sprint de Conversión / **Veloce** | Landing Premium | Ofertas que convierten atención en leads calientes |
 | Confianza Ejecutiva / **Atlas** | Web Corporativa | Empresas que venden confianza y decisiones de alto valor |
 | Estudio de Marca | Marca & Diseño | Marcas creativas con identidad imposible de copiar |

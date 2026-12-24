@@ -15,6 +15,7 @@
 - demo-servicios.html (Menú de servicios)
 - demo-startup.html (Vitrina SaaS)
 - demo-highend.html (Lujo editorial)
+- /jfm/ (JFM Titanium Eternity, alta relojería; proyecto Vercel aparte)
 
 ## Nota
 Cada demo es **standalone** (con su propio CSS y tipografía), para que el cliente se sienta “sumergido” en una experiencia diferente.

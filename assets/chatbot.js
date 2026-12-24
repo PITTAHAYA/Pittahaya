@@ -26,7 +26,8 @@
     marca:         "demo-marca.html",
     serviciosDemo: "demo-servicios.html",
     startup:       "demo-startup.html",
-    lujo:          "demo-highend.html"
+    lujo:          "demo-highend.html",
+    relojeria:     "/jfm/?lang=en"
   } : {
     contacto:     "contacto.html",
     planes:       "planes.html",
@@ -40,7 +41,8 @@
     marca:        "demo-marca.html",
     serviciosDemo:"demo-servicios.html",
     startup:      "demo-startup.html",
-    lujo:         "demo-highend.html"
+    lujo:         "demo-highend.html",
+    relojeria:    "/jfm/?lang=es"
   };
 
   // ── UI strings (i18n) ────────────────────────────────────────
@@ -380,7 +382,8 @@
     { label: inEn ? "Brand"     : "Marca",         href: routes.marca },
     { label: inEn ? "Services"  : "Servicios",     href: routes.serviciosDemo },
     { label: inEn ? "Startup"   : "Startup",       href: routes.startup },
-    { label: inEn ? "Luxury"    : "Lujo",          href: routes.lujo }
+    { label: inEn ? "Luxury"    : "Lujo",          href: routes.lujo },
+    { label: inEn ? "Watchmaking" : "Relojería",   href: routes.relojeria }
   ];
 
   // ── Answer bank ──────────────────────────────────────────────
@@ -664,8 +667,8 @@
       id: "demos",
       phrases: ["que demo necesito", "que demo me recomiendas", "cual demo es mejor para mi", "ver ejemplos", "ver portafolio", "ver trabajos", "tienen ejemplos", "which demo", "show me demos", "show demos", "view demos", "view portfolio", "do you have examples", "show examples"],
       keywords: ["demo", "demos", "portafolio", "ejemplo", "ejemplos", "muestra", "trabajos", "recomienda", "ver", "examples", "samples", "portfolio", "showcase", "show"],
-      text: "Tenemos 6 demos según el tipo de negocio: Landing para captar leads o vender rápido, Corporativa para confianza y autoridad B2B, Marca & Diseño para identidad memorable, Servicios para explicar tu oferta paso a paso, Startup para producto digital o SaaS, y Lujo para alta gama exclusiva. Cada uno tiene su fondo animado y micro-interacciones. ¿Cuál describe mejor tu negocio?",
-      en: { text: "We have 6 demos depending on your business type: Landing to capture leads or sell quickly, Corporate for B2B trust and authority, Brand & Design for memorable identity, Services to explain your offer step by step, Startup for digital products or SaaS, and Luxury for exclusive high-end. Each has its own animated background and micro-interactions. Which one best describes your business?" },
+      text: "Tenemos 7 demos según el tipo de negocio: Landing para captar leads o vender rápido, Corporativa para confianza y autoridad B2B, Marca & Diseño para identidad memorable, Servicios para explicar tu oferta paso a paso, Startup para producto digital o SaaS, Lujo para alta gama exclusiva, y Relojería (JFM), un reloj que se desarma y cuyas piezas puedes tocar y lanzar. Cada uno tiene su fondo animado y micro-interacciones. ¿Cuál describe mejor tu negocio?",
+      en: { text: "We have 7 demos depending on your business type: Landing to capture leads or sell quickly, Corporate for B2B trust and authority, Brand & Design for memorable identity, Services to explain your offer step by step, Startup for digital products or SaaS, Luxury for exclusive high-end, and Watchmaking (JFM), a watch that comes apart so you can touch and throw its parts. Each has its own animated background and micro-interactions. Which one best describes your business?" },
       actions: demosActs
     },
 
@@ -814,8 +817,8 @@
       id: "testimonials",
       phrases: ["tienen referencias", "clientes satisfechos", "caso de exito", "quiero ver resultados", "pueden mostrar clientes", "do you have references", "happy clients", "success stories", "can you show clients"],
       keywords: ["referencia", "referencias", "testimonio", "testimonios", "caso", "exito", "resultado", "opinion", "reference", "references", "testimonial", "testimonials", "case", "success", "review", "reviews"],
-      text: "En el portafolio puedes recorrer seis marcas completas que diseñamos y programamos, y este mismo sitio es nuestro caso insignia: bilingüe, con asistente de IA y CRM propio. Además, estamos abriendo cupos en nuestro programa de clientes fundadores. En el diagnóstico te mostramos cómo se aplicaría todo esto a tu industria.",
-      en: { text: "In the portfolio you can explore six complete brands we designed and built, and this very site is our flagship case: bilingual, with an AI assistant and its own CRM. We're also opening spots in our founding client program. In the diagnostic we'll show you how all of this applies to your industry." },
+      text: "En el portafolio puedes ver dos clientes reales en línea y recorrer siete marcas completas que diseñamos y programamos, y este mismo sitio es nuestro caso insignia: bilingüe, con asistente de IA y CRM propio. Además, estamos abriendo cupos en nuestro programa de clientes fundadores. En el diagnóstico te mostramos cómo se aplicaría todo esto a tu industria.",
+      en: { text: "In the portfolio you can see two real clients online and explore seven complete brands we designed and built, and this very site is our flagship case: bilingual, with an AI assistant and its own CRM. We're also opening spots in our founding client program. In the diagnostic we'll show you how all of this applies to your industry." },
       actions: [{ label: L.viewAllDemos, href: routes.portafolio }, { label: inEn ? "Talk about the project" : "Hablar del proyecto", href: routes.contacto }]
     },
 
