@@ -60,9 +60,9 @@ function Reply({ m }: { m: Mail }) {
       if (r.text) return setBody(r.text)
     } catch {}
     finally { setBusy(false) }
-    setBody(m.kind === 'pago' ? `Hola ${first},\n\nMuchas gracias, recibido. Te confirmo apenas se refleje.\n\nUn abrazo,\nJuan · Pittahaya`
-      : m.kind === 'reunion' ? `Hola ${first},\n\nPerfecto. ¿Te viene bien este jueves a las 10:00 (hora Ecuador)? Si no, dime qué horario te acomoda.\n\nUn abrazo,\nJuan · Pittahaya`
-      : `Hola ${first},\n\nGracias por escribir. Lo reviso y te respondo con detalle hoy mismo.\n\nUn abrazo,\nJuan · Pittahaya`)
+    setBody(m.kind === 'pago' ? `Hola ${first},\n\nRecibido, gracias. Te confirmo apenas se refleje en la cuenta.\n\nJuanfer · Pittahaya`
+      : m.kind === 'reunion' ? `Hola ${first},\n\nPerfecto. ¿Te viene bien el jueves a las 10:00, tu hora?\n\nJuanfer · Pittahaya`
+      : `Hola ${first},\n\nGracias por escribirme. Lo reviso y te respondo hoy mismo.\n\nJuanfer · Pittahaya`)
   }
   useEffect(() => { draft() }, [m.id])
   return (

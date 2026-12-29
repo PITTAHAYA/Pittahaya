@@ -162,7 +162,7 @@ const D = (n: number) => new Date(Date.now() - n * 864e5).toISOString()
 const F = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
 const demo = {
   leads: [
-    ['Mario Pérez', 'Café Andino', 'Web premium + IA', 'ec', 'proposal_sent', 3200, 0, 6],
+    ['Mario Pérez', 'Café Andino', 'Web + recepcionista AI', 'ec', 'proposal_sent', 3200, 0, 6],
     ['Sarah Lee', 'Brightpath Studio', 'Website + AI agent', 'ca', 'won', 5400, 2700, 12],
     ['Camila Herrera', 'Estudio Herrera', 'Landing de lujo', 'ec', 'new', 1800, 0, 0],
     ['Liam Bennett', 'Bennett Realty', 'AI automation', 'ca', 'qualified', 6100, 0, 3],
@@ -249,8 +249,6 @@ export function listen(lang: 'es' | 'en', onText: (t: string) => void, onEnd?: (
   try { r.start() } catch { activeRec = null; toast('No pude abrir el micrófono. Intenta otra vez.', 'err'); return true }
   return true
 }
-/** Hora en Guayaquil (Juan trabaja en hora de Ecuador aunque viaje). */
-export const guayaquilHour = () => Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Guayaquil' }).format(new Date()))
 
 /** Zoom de cámara al planeta del cliente (solo en la galaxia y si el planeta existe). */
 function flyTo(id: string) {

@@ -61,39 +61,28 @@ export function localFollowUp(ctx: FollowUpContext, lang: FLang, tone: Tone): { 
   const days = ctx.daysSinceContact
   const signer = ctx.sender.split(' ')[0]
   const pending = ctx.unansweredDays !== null
+  // Respaldo sin IA, con las reglas del closer: algo concreto, una sola pregunta, corto.
+  const proj = ctx.project, co = ctx.company
   if (lang === 'es') {
-    const greet = tone === 'pro' ? `Estimado/a ${ctx.first}:` : tone === 'direct' ? `${ctx.first}:` : `Hola ${ctx.first}:`
-    const subject =
-      tone === 'direct' ? `${ctx.company}: ¿siguiente paso con la ${sw}?` : pending ? `Seguimiento de la ${sw} — ${ctx.project}` : `${ctx.company} × ${ctx.senderCompany.split(' ')[0]} — ${ctx.project}`
-    const open =
-      tone === 'warm'
-        ? days > 0 ? `Espero que todo vaya muy bien por ${ctx.city}. Han pasado ${days} días desde nuestra última conversación y quería retomar el hilo.` : `Gracias por el tiempo de hoy; quería dejar por escrito los siguientes pasos.`
-        : tone === 'pro'
-          ? days > 0 ? `Le escribo para dar seguimiento a nuestra última conversación de hace ${days} días.` : `Le escribo para confirmar los siguientes pasos acordados hoy.`
-          : days > 0 ? `Hace ${days} días que no hablamos y no quiero que se enfríe.` : `Te resumo el siguiente paso.`
-    const mid = pending
-      ? `Te enviamos la ${sw} de ${ctx.project} hace ${ctx.unansweredDays} días. ¿Tu equipo tuvo oportunidad de revisarla? Si algo de alcance o calendario no encaja, lo ajustamos.`
-      : `Seguimos con muchas ganas de avanzar con ${ctx.project} para ${ctx.company}.`
-    const ask =
-      tone === 'direct' ? `¿Tienes 15 minutos esta semana para decidir el siguiente paso?` : `¿Te parece una llamada corta esta semana para resolver dudas?`
-    const sign = tone === 'pro' ? `Saludos cordiales,\n${ctx.sender}\n${ctx.senderCompany}` : tone === 'direct' ? `${signer}` : `Un abrazo,\n${signer}`
-    return { subject, body: `${greet}\n\n${open} ${mid}\n\n${ask}\n\n${sign}` }
+    const greet = tone === 'pro' ? `${ctx.first}:` : `Hola ${ctx.first},`
+    const subject = pending ? `${co}: la ${sw} de ${proj}` : `${co} — ${proj}`
+    const open = pending
+      ? `Te envié la ${sw} de ${proj} hace ${ctx.unansweredDays} días.`
+      : days > 0 ? `Hace ${days} días que hablamos de ${proj}.` : `Te dejo por escrito el siguiente paso de ${proj}.`
+    const ask = tone === 'direct'
+      ? `¿Lo decidimos en 15 minutos esta semana?`
+      : pending ? `¿Qué parte te genera más dudas?` : `¿Qué tendría que pasar para avanzar este mes?`
+    return { subject, body: `${greet}\n\n${open} ${ask}\n\n${signer} · ${ctx.senderCompany.split(' ')[0]}` }
   }
-  const greet = tone === 'pro' ? `Dear ${ctx.first},` : tone === 'direct' ? `${ctx.first},` : `Hi ${ctx.first},`
-  const subject =
-    tone === 'direct' ? `${ctx.company}: next step on the ${sw}?` : pending ? `Following up on the ${sw} — ${ctx.project}` : `${ctx.company} × ${ctx.senderCompany.split(' ')[0]} — ${ctx.project}`
-  const open =
-    tone === 'warm'
-      ? days > 0 ? `I hope all is well in ${ctx.city}. It's been ${days} days since we last spoke and I wanted to pick the thread back up.` : `Thanks for your time today; I wanted to put the next steps in writing.`
-      : tone === 'pro'
-        ? days > 0 ? `I'm following up on our last conversation ${days} days ago.` : `I'm writing to confirm the next steps we agreed today.`
-        : days > 0 ? `It's been ${days} days and I don't want this to go cold.` : `Quick summary of the next step.`
-  const mid = pending
-    ? `We sent the ${sw} for the ${ctx.project} ${ctx.unansweredDays} days ago. Has your team had a chance to review it? If anything in scope or timing doesn't fit, we'll adjust.`
-    : `We're keen to keep moving on the ${ctx.project} for ${ctx.company}.`
-  const ask = tone === 'direct' ? `Do you have 15 minutes this week to decide the next step?` : `Would a short call this week help answer any questions?`
-  const sign = tone === 'pro' ? `Kind regards,\n${ctx.sender}\n${ctx.senderCompany}` : tone === 'direct' ? `${signer}` : `Warmly,\n${signer}`
-  return { subject, body: `${greet}\n\n${open} ${mid}\n\n${ask}\n\n${sign}` }
+  const greet = tone === 'pro' ? `${ctx.first},` : `Hi ${ctx.first},`
+  const subject = pending ? `${co}: the ${sw} for ${proj}` : `${co} — ${proj}`
+  const open = pending
+    ? `I sent the ${sw} for ${proj} ${ctx.unansweredDays} days ago.`
+    : days > 0 ? `It's been ${days} days since we talked about ${proj}.` : `Here is the next step for ${proj}, in writing.`
+  const ask = tone === 'direct'
+    ? `Can we decide it in 15 minutes this week?`
+    : pending ? `Which part raises the most questions for you?` : `What would need to happen to move forward this month?`
+  return { subject, body: `${greet}\n\n${open} ${ask}\n\n${signer} · ${ctx.senderCompany.split(' ')[0]}` }
 }
 
 /** "Subject: …" / "Asunto: …" on the first line, then the body. Works on partial (streaming) text. */

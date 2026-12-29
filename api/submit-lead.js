@@ -400,7 +400,7 @@ const sendLeadConfirmation = async (lead) => {
     ctaLabel: "See our demos",
     ctaUrl: "https://www.pittahaya.com/en/portfolio.html",
     sign: "— The Pittahaya team",
-    foot: "Premium websites & AI automation · pittahaya.com"
+    foot: "Websites that bring clients · AI receptionists"
   } : {
     subject: "Recibimos tu mensaje — Pittahaya",
     hi: safeName ? `¡Hola ${safeName}! 👋` : "¡Hola! 👋",
@@ -411,11 +411,10 @@ const sendLeadConfirmation = async (lead) => {
     ctaLabel: "Ver nuestros demos",
     ctaUrl: "https://www.pittahaya.com/portafolio.html",
     sign: "— El equipo de Pittahaya",
-    foot: "Webs premium y automatización con IA · pittahaya.com"
+    foot: "Webs que traen clientes · Recepcionistas AI"
   };
 
-  // Estilo claro premium con logo — consistente con los correos de seguimiento
-  // (lib/followup.js). Entrega mejor a bandeja que el fondo oscuro anterior.
+  // Estilo claro con logo: entrega mejor a bandeja que un fondo oscuro.
   const logo = "https://www.pittahaya.com/assets/pitahaya-logo.png";
   const html = `
     <div style="background:#f4f2ee;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif">

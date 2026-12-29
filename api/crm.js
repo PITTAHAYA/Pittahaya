@@ -1002,59 +1002,28 @@ function rulesFollowup(lead, ctx) {
   return { source: 'rules', language: ctx.lang, urgency, nextAction, reasoning, cadence, draftMessage: cadence[0] ? cadence[0].message : '' };
 }
 
-// Llama a un LLM real (Anthropic u OpenAI) si hay clave. Devuelve null si falla.
+// Plan de seguimiento con el cerebro del closer (Claude). Devuelve null si no hay
+// clave, la AI está apagada o falla → el CRM usa el plan por reglas.
 async function llmFollowup(lead, ctx) {
-  const key = process.env.LLM_API_KEY;
-  if (!key) return null;
-  const isAnthropic = key.startsWith('sk-ant');
-  const sys = `You are the follow-up strategist for Pittahaya (custom websites that bring clients, and AI receptionists). Rules: one idea and one question per message; never "premium" or "chatbot"; never offer discounts; never invent prices, results or urgency; no "just following up". Given a sales lead, return ONLY minified JSON (no markdown) with this exact shape:
-{"urgency":"high|medium|low","nextAction":"one line","reasoning":"one line","cadence":[{"day":0,"channel":"whatsapp|email|call","goal":"short","message":"ready-to-send text"}],"draftMessage":"the day-0 message"}
-Write every "message" and text in ${ctx.lang === 'en' ? 'ENGLISH' : 'SPANISH (tuteo, Ecuador)'}. Keep messages warm, concise, no emojis as structure. 2-4 cadence steps.`;
-  const user = `Lead: name=${lead.name}; firstName=${ctx.firstName}; service=${ctx.service}; status=${ctx.status}; stage=${ctx.stage}; payment=${ctx.paymentStatus}; dealValue=${ctx.dealValue} ${ctx.currency}; pendingBalance=${ctx.pending}; daysSinceCreated=${ctx.daysSinceCreated}; daysSinceUpdated=${ctx.daysSinceUpdated}; country=${lead.country}. Produce the follow-up plan.`;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 15000);
-  try {
-    let text;
-    if (isAnthropic) {
-      const r = await fetch('https://api.anthropic.com/v1/messages', {
-        method: 'POST', signal: ctrl.signal,
-        headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-        body: JSON.stringify({ model: 'claude-haiku-4-5-20251001', max_tokens: 900, system: sys, messages: [{ role: 'user', content: user }] })
-      });
-      if (!r.ok) throw new Error('anthropic ' + r.status);
-      const j = await r.json();
-      text = (j.content || []).map(b => b.text || '').join('');
-    } else {
-      const r = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST', signal: ctrl.signal,
-        headers: { 'content-type': 'application/json', 'authorization': 'Bearer ' + key },
-        body: JSON.stringify({ model: 'gpt-4o-mini', temperature: 0.5, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: sys }, { role: 'user', content: user }] })
-      });
-      if (!r.ok) throw new Error('openai ' + r.status);
-      const j = await r.json();
-      text = j.choices?.[0]?.message?.content || '';
-    }
-    const jsonStr = text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1);
-    const parsed = JSON.parse(jsonStr);
-    if (!parsed || !Array.isArray(parsed.cadence)) return null;
-    return {
-      source: 'ai', language: ctx.lang,
-      urgency: ['high', 'medium', 'low'].includes(parsed.urgency) ? parsed.urgency : 'medium',
-      nextAction: String(parsed.nextAction || '').slice(0, 300),
-      reasoning: String(parsed.reasoning || '').slice(0, 500),
-      cadence: parsed.cadence.slice(0, 5).map(s => ({
-        day: Number(s.day) || 0,
-        channel: ['whatsapp', 'email', 'call'].includes(s.channel) ? s.channel : 'email',
-        goal: String(s.goal || '').slice(0, 120),
-        message: String(s.message || '').slice(0, 800)
-      })),
-      draftMessage: String(parsed.draftMessage || (parsed.cadence[0] && parsed.cadence[0].message) || '').slice(0, 800)
-    };
-  } catch (e) {
-    return null; // cae al motor de reglas
-  } finally {
-    clearTimeout(timer);
-  }
+  if (!process.env.LLM_API_KEY) return null;
+  const { pittaEnabled } = require('../lib/pitta-agent.js');
+  if (!(await pittaEnabled())) return null;
+  const brain = require('../lib/closer-brain.js');
+  const step = { type: 'object', additionalProperties: false, required: ['day', 'channel', 'goal', 'message'], properties: { day: { type: 'integer' }, channel: { type: 'string', enum: ['whatsapp', 'email', 'call'] }, goal: { type: 'string' }, message: { type: 'string' } } };
+  const schema = { type: 'object', additionalProperties: false, required: ['urgency', 'nextAction', 'reasoning', 'cadence'], properties: { urgency: { type: 'string', enum: ['high', 'medium', 'low'] }, nextAction: { type: 'string' }, reasoning: { type: 'string' }, cadence: { type: 'array', items: step } } };
+  const mem = await brain.getMemory(lead.id).catch(() => null);
+  const out = await brain.callClaude({ model: brain.MODEL(), schema,
+    system: brain.CLOSER_RULES + `\n\nNow plan the next 2–4 touches for this client (day offsets from today, channel, goal, ready-to-send message). Write in ${ctx.lang === 'en' ? 'English' : 'Spanish'}.`,
+    user: JSON.stringify({ client: { name: lead.name, firstName: ctx.firstName, service: ctx.service, stage: ctx.stage, payment: ctx.paymentStatus, value: ctx.dealValue, currency: ctx.currency, pending: ctx.pending, daysSinceCreated: ctx.daysSinceCreated, daysSinceUpdated: ctx.daysSinceUpdated, country: lead.country }, memory: mem }) });
+  const parsed = out && out.json;
+  if (!parsed || !Array.isArray(parsed.cadence)) return null;
+  return {
+    source: 'ai', language: ctx.lang, urgency: parsed.urgency,
+    nextAction: String(parsed.nextAction || '').slice(0, 300),
+    reasoning: String(parsed.reasoning || '').slice(0, 500),
+    cadence: parsed.cadence.slice(0, 5).map(s => ({ day: Number(s.day) || 0, channel: s.channel, goal: String(s.goal || '').slice(0, 120), message: String(s.message || '').slice(0, 800) })),
+    draftMessage: parsed.cadence[0] ? String(parsed.cadence[0].message || '').slice(0, 800) : ''
+  };
 }
 
 // Piloto automático: correr el auto-envío ahora (botón admin del CRM) y
@@ -1483,28 +1452,19 @@ async function pittaFacts() {
   return { leads: L, forgotten, meetings, new24: new24.map(l => ({ id: l.id, name: l.name, service: l.service, country: l.country })), uncontacted: uncontacted.length, owed, pipeline, total: L.length };
 }
 
-async function pittaLLM(system, user, maxTokens = 700, model = 'claude-haiku-4-5-20251001') {
-  const key = process.env.LLM_API_KEY;
-  if (!key) return null;
-  try {
-    const r = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01' },
-      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content: user }] })
-    });
-    if (!r.ok) { console.error('pitta_llm', r.status); return null; }
-    const j = await r.json();
-    return (j.content || []).map(c => c.text || '').join('').trim() || null;
-  } catch (e) { console.error('pitta_llm', e.message); return null; }
+async function pittaLLM(system, user, maxTokens = 1500, model = process.env.PITTA_FAST_MODEL || 'claude-haiku-5-5') {
+  const out = await require('../lib/closer-brain.js').callClaude({ model, system, user, maxTokens, effort: 'low' });
+  if (out.error) { if (out.error !== 'no_key') console.error('pitta_llm', out.error); return null; }
+  return String(out.text || '').trim() || null;
 }
 
-const PITTA_SYS = (lang) => `You are PITTA, the private AI chief of staff of Juan, founder of Pittahaya (a premium web design & AI studio in Ecuador and Canada). Speak like a calm, sharp, warm butler-strategist (think J.A.R.V.I.S.): concise, confident, specific names and numbers, never generic. Reply ONLY in ${lang === 'en' ? 'English' : 'Spanish'}. No markdown, no lists with symbols, no emojis. Never invent facts beyond the data given.`;
+const PITTA_SYS = (lang) => `You are PITTA, the private AI chief of staff of Juan, founder of Pittahaya (custom websites that bring clients, and AI receptionists; clients in Ecuador and Canada; Juan lives in Vancouver). Speak like a calm, sharp, warm butler-strategist (think J.A.R.V.I.S.): concise, confident, specific names and numbers, never generic. Reply ONLY in ${lang === 'en' ? 'English' : 'Spanish'}. No markdown, no lists with symbols, no emojis. Never invent facts beyond the data given.`;
 
 async function getPittaBrief(req, res) {
   const lang = req.query.lang === 'en' ? 'en' : 'es';
   const f = await pittaFacts();
   const facts = {
-    hour_local: new Date().toLocaleString('en-US', { timeZone: 'America/Guayaquil', hour: 'numeric', hour12: false }),
+    hour_local_vancouver: new Date().toLocaleString('en-US', { timeZone: 'Etc/GMT+7', hour: 'numeric', hour12: false }),
     new_last_24h: f.new24, waiting_first_reply: f.uncontacted,
     forgotten: f.forgotten.slice(0, 5).map(x => ({ name: x.name, status: x.status, days_silent: x.days, value: x.deal_value })),
     meetings_today_tomorrow: f.meetings.map(m => ({ name: m.name, when: m.title.replace(/^📅\s*Reunión:\s*/, '') })),
@@ -1583,7 +1543,7 @@ async function postPittaCommand(req, res) {
   }
   const compact = f.leads.slice(0, 220).map(l => ({ id: l.id, n: l.name, co: l.company, st: l.status, pr: l.priority, sv: l.service, c: l.country, v: Number(l.deal_value) || 0, paid: Number(l.amount_paid) || 0, created: String(l.created_at).slice(0, 10), next: l.next_followup, ph: l.phone ? 1 : 0, em: l.email ? 1 : 0 }));
   const out = await pittaLLM(PITTA_SYS(lang) + ` You can also ACT. Reply with STRICT JSON only, no prose outside JSON: {"say": string (max 70 words, spoken aloud), "action": {"type": one of ${JSON.stringify(PITTA_ACTIONS)}, "lead_id": string|null, "stage": one of ["new","contacted","qualified","proposal_sent","won","lost"]|null, "draft": string|null (message text for whatsapp/email in the client's language)}}. Use type "none" when Juan only asks a question. Only use lead_id values from the data.`,
-    `Today ${new Date().toISOString().slice(0, 10)}. Juan says: "${q}". Forgotten: ${JSON.stringify(f.forgotten.slice(0, 8))}. Meetings: ${JSON.stringify(f.meetings)}. Owed: ${JSON.stringify(f.owed)}. Clients: ${JSON.stringify(compact)}`, 700);
+    `Today (Vancouver) ${new Date(Date.now() - 7 * 3600000).toISOString().slice(0, 10)}. Juan says: "${q}". Forgotten: ${JSON.stringify(f.forgotten.slice(0, 8))}. Meetings: ${JSON.stringify(f.meetings)}. Owed: ${JSON.stringify(f.owed)}. Clients: ${JSON.stringify(compact)}`, 700);
   let parsed = null;
   try { parsed = JSON.parse(String(out || '').replace(/^```(json)?|```$/g, '').trim().match(/\{[\s\S]*\}/)[0]); } catch (e) {}
   if (!parsed || typeof parsed.say !== 'string') return res.status(200).json(local || { say: out || (lang === 'en' ? 'Say that again?' : '¿Me lo repites?'), action: { type: 'none' } });
