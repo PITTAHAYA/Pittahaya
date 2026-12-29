@@ -1745,7 +1745,9 @@ module.exports = async function handler(req, res) {
     return res.status(200).send(page(`¿Dejar de recibir correos de Pittahaya en <b>${email.replace(/[<>&]/g, '')}</b>?`, `<form method="post" action="/api/crm${q}"><button style="margin-top:12px;padding:12px 22px;border:0;border-radius:12px;background:linear-gradient(120deg,#ff2e7e,#ff4fa3);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Sí, darme de baja</button></form>`));
   }
   // Cuerpo máximo para escrituras (evita payloads gigantes).
-  if (req.method !== 'GET' && Number(req.headers['content-length'] || 0) > 200 * 1024) return res.status(413).json({ error: 'Solicitud demasiado grande' });
+  // Las capturas (hasta 3 imágenes) son la única escritura grande; Vercel corta en 4.5 MB.
+  const maxBody = req.query.action === 'pitta-prospect' ? 4_300_000 : 200 * 1024;
+  if (req.method !== 'GET' && Number(req.headers['content-length'] || 0) > maxBody) return res.status(413).json({ error: req.query.action === 'pitta-prospect' ? 'Las capturas pesan demasiado: usa menos o recórtalas.' : 'Solicitud demasiado grande' });
 
   try {
     const auth = await requireAuth(req);
