@@ -33,7 +33,7 @@ module.exports = async function handler(req, res) {
     const fresh = await sb(`leads?select=id,name,company,service,country,created_at&created_at=gt.${encodeURIComponent(since)}&order=created_at.asc&limit=5`) || [];
     for (const l of fresh) {
       const r = await runPitta(
-        `A new lead just arrived: id ${l.id}. Look at the client with get_client, then (1) tell me in 2 short sentences who they are, what they want and how valuable/urgent it looks, and (2) prepare the first reply email with draft_email (in the client's language, warm, premium, proposing a 15-minute call). If they have no email, give me a whatsapp_link instead.`,
+        `A new lead just arrived: id ${l.id}. Look at the client with get_client, then (1) tell me in 2 short sentences who they are, what they want and how valuable/urgent it looks, and (2) prepare the first reply email with draft_email (following the closer rules: their language, start with something true about their business, one question that opens the pain funnel; propose a short call only if they already showed clear intent). If they have no email, give me a whatsapp_link instead.`,
         { lang: "es", channel: "telegram" });
       r.text = `⚡ Lead nuevo: ${l.name}${l.company && l.company !== "—" ? " (" + l.company + ")" : ""}\n\n${r.text}`;
       await deliver(chat, r);

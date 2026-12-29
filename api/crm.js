@@ -1007,7 +1007,7 @@ async function llmFollowup(lead, ctx) {
   const key = process.env.LLM_API_KEY;
   if (!key) return null;
   const isAnthropic = key.startsWith('sk-ant');
-  const sys = `You are the follow-up strategist for Pittahaya, a premium web design & AI automation studio. Given a sales lead, return ONLY minified JSON (no markdown) with this exact shape:
+  const sys = `You are the follow-up strategist for Pittahaya (custom websites that bring clients, and AI receptionists). Rules: one idea and one question per message; never "premium" or "chatbot"; never offer discounts; never invent prices, results or urgency; no "just following up". Given a sales lead, return ONLY minified JSON (no markdown) with this exact shape:
 {"urgency":"high|medium|low","nextAction":"one line","reasoning":"one line","cadence":[{"day":0,"channel":"whatsapp|email|call","goal":"short","message":"ready-to-send text"}],"draftMessage":"the day-0 message"}
 Write every "message" and text in ${ctx.lang === 'en' ? 'ENGLISH' : 'SPANISH (tuteo, Ecuador)'}. Keep messages warm, concise, no emojis as structure. 2-4 cadence steps.`;
   const user = `Lead: name=${lead.name}; firstName=${ctx.firstName}; service=${ctx.service}; status=${ctx.status}; stage=${ctx.stage}; payment=${ctx.paymentStatus}; dealValue=${ctx.dealValue} ${ctx.currency}; pendingBalance=${ctx.pending}; daysSinceCreated=${ctx.daysSinceCreated}; daysSinceUpdated=${ctx.daysSinceUpdated}; country=${lead.country}. Produce the follow-up plan.`;
@@ -1647,14 +1647,18 @@ async function postPittaFollowup(req, res) {
   const { pittaEnabled } = require('../lib/pitta-agent.js');
   if (!(await pittaEnabled()) || !process.env.LLM_API_KEY) return res.status(200).json({ text: null, off: true });
   const b = req.body || {}, c = b.context || {}, lang = b.lang === 'en' ? 'en' : 'es';
-  const tones = { warm: 'warm and personal', pro: 'polished and professional', direct: 'brief and direct, one clear ask' };
-  const ctx = { name: sanitize(c.name, 100), company: sanitize(c.company, 120), project: sanitize(c.project, 160), stage: sanitize(c.stage, 30), value: Number(c.value) || 0,
-    daysSinceContact: Number(c.daysSinceContact) || 0, lastActivities: (c.lastActivities || []).slice(0, 6).map(x => sanitize(x, 160)), notes: (c.notes || []).slice(0, 5).map(x => sanitize(x, 200)) };
-  const text = await pittaLLM(
-    `You write short follow-up emails for Juan Moscoso, founder of Pittahaya (premium websites and AI automation, Ecuador & Canada). Use ONLY the facts given; never invent prices, dates, meetings or attachments. Max 110 words in the body. Human, specific, no buzzwords, no emoji. Tone: ${tones[b.tone] || tones.warm}. Write in ${lang === 'en' ? 'English' : 'Spanish'}. Output: first line "Subject: ...", blank line, then the body, signed "Juan · Pittahaya".`,
-    `Client context: ${JSON.stringify(ctx)}. Why now: ${JSON.stringify((b.reasons || []).slice(0, 4))}`, 500, process.env.PITTA_MODEL || 'claude-sonnet-5');
-  return res.status(200).json({ text: text || null });
+  const tones = { warm: 'closer and personal', pro: 'polished', direct: 'very brief, one clear ask' };
+  // El panel manda el id del cliente; el cerebro lee su memoria y conversación.
+  const id = sanitize(b.leadId || c.id || '', 60);
+  const found = id && /^[\w-]+$/.test(id) ? (await supabase.from('leads').select('id,name,company,email,service,status,country,deal_value,message,created_at,source_page').eq('id', id).maybeSingle()).data : null;
+  const lead = found || { id: id || 'none', name: sanitize(c.name, 100), company: sanitize(c.company, 120), service: sanitize(c.project, 160), status: sanitize(c.stage, 30), deal_value: Number(c.value) || 0 };
+  const w = await require('../lib/closer-brain.js').writeMessage({ lead, purpose: 'nudge', channel: 'email', lang,
+    reasons: (b.reasons || []).slice(0, 4).map(x => sanitize(x, 160)), instructions: 'Tone: ' + (tones[b.tone] || tones.warm) }).catch(() => null);
+  if (!w || w.error || !w.body) return res.status(200).json({ text: null });
+  if (w.skip) return res.status(200).json({ text: null, skip: w.skip_reason });
+  return res.status(200).json({ text: `Subject: ${w.subject}\n\n${w.body}`, why: w.why, needsJuan: w.needs_juan ? w.question_for_juan : null, nextStep: w.next_step, lint: w.lint });
 }
+
 
 // Enlace privado del calendario (.ics) para suscribirlo en el teléfono.
 function calendarToken() {

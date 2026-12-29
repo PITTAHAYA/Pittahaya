@@ -56,7 +56,7 @@ function Reply({ m }: { m: Mail }) {
   const draft = async () => {
     setBusy(true)
     try {
-      const r = await api({ action: 'pitta-followup' }, 'POST', { lang: 'es', tone: 'warm', context: { name: m.lead?.name || first, company: m.lead?.company, stage: m.lead?.status, lastActivities: [`Me escribió: "${m.subject}" — ${m.snippet}`, 'Responde a su correo directamente'] } })
+      const r = await api({ action: 'pitta-followup' }, 'POST', { lang: 'es', tone: 'warm', leadId: m.lead?.id, context: { name: m.lead?.name || first, company: m.lead?.company, stage: m.lead?.status, lastActivities: [`Me escribió: "${m.subject}" — ${m.snippet}`, 'Responde a su correo directamente'] } })
       if (r.text) return setBody(r.text)
     } catch {}
     finally { setBusy(false) }
