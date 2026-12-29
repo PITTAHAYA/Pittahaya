@@ -8,6 +8,7 @@ import { api, openClient, toast } from './data'
 type Cfg = {
   auto: { newLead: boolean; brief: boolean; briefHour: number; gcalSync: boolean }
   autopilot: boolean
+  approve: boolean
   booking: { enabled: boolean; days: number[]; start: string; end: string; slot: number; noticeH: number; horizonD: number }
   ai: boolean; telegram: boolean
 }
@@ -40,15 +41,17 @@ export function AutomationsView() {
           desc={<>Cada día, quién espera respuesta, reuniones, quién se enfría y lo primero que harías. A las{' '}
             <select value={c.auto.briefHour} disabled={busy} onChange={(e) => save({ auto: { briefHour: +e.target.value } })}>{[5, 6, 7, 8, 9, 10, 11, 12].map((h) => <option key={h} value={h}>{h}:00</option>)}</select>{' '}
             hora de Vancouver{local ? ` (${vanToLocal(String(c.auto.briefHour).padStart(2, '0') + ':00')} tu hora)` : ''}.</>} tag="Solo para ti" />
-        <Auto on={c.autopilot} disabled={busy} onChange={(v) => save({ autopilot: v }, v ? 'Seguimientos encendidos' : 'Seguimientos en pausa')} title="Seguimientos automáticos por correo"
-          desc="Cadencia de correos a leads que no respondieron en sus primeros 14 días. Se para sola si el lead avanza." tag="Envía solo" risk />
+        <Auto on={c.autopilot} disabled={busy} onChange={(v) => save({ autopilot: v }, v ? 'Follow ups encendidos' : 'Todo en pausa: no sale ningún follow up')} title="Follow ups por correo"
+          desc="Solo a quien ya recibió tu primer correo y nunca respondió. Máximo 4, cada vez más espaciados (día 3, 7, 14 y 30). Antes de cada uno reviso tu Gmail: si respondió, cancelo todo." tag={c.approve ? 'Pide aprobación' : 'Envía solo'} risk={!c.approve} />
+        <Auto on={c.approve} disabled={busy || !c.autopilot} onChange={(v) => save({ approve: v }, v ? 'Cada follow up espera tu aprobación' : 'Los follow ups salen solos (con todas las revisiones)')} title="Aprobar cada follow up"
+          desc="Mientras esté encendido, ningún follow up sale sin que lo leas y apruebes aquí o en Telegram. Apágalo cuando confíes." tag="Recomendado al inicio" />
         <Auto on={c.auto.gcalSync} disabled={busy} onChange={(v) => save({ auto: { gcalSync: v } })} title="Reuniones a Google Calendar"
           desc="Cada reunión con hora que agendas en PITTA aparece en tu Google Calendar, sin invitar al cliente." tag="Solo para ti" />
         <Auto on={b.enabled} disabled={busy} onChange={(v) => save({ booking: { enabled: v } }, v ? 'Reservas abiertas' : 'Reservas pausadas')} title="Página de reservas"
           desc={<>Clientes agendan solos en <a className="pz-link" href="/reservar" target="_blank" rel="noopener">pittahaya.com/reservar</a>, sin chocar con tu calendario. Apagada, la página dice que no hay horarios.</>} tag="Pública" />
       </div>
 
-      <PilotQueue on={c.autopilot} />
+      <FollowupDesk on={c.autopilot} />
 
       <div className={`pz-card big ${b.enabled ? '' : 'pz-off'}`}>
         <div className="pz-cap">Horario de reservas · hora de Vancouver</div>
@@ -75,30 +78,59 @@ function Auto({ on, onChange, title, desc, tag, risk, disabled }: { on: boolean;
   )
 }
 
-/** Qué va a enviar el autopiloto y a quién (pausable por persona). */
-function PilotQueue({ on }: { on: boolean }) {
-  const [st, setSt] = useState<any>(null)
-  const load = () => api({ action: 'autopilot-stats' }).then(setSt).catch(() => setSt({ upcoming: [], recent: [] }))
+/** Mesa de follow ups: lo que espera tu aprobación, quién está en secuencia y el registro completo. */
+function FollowupDesk({ on }: { on: boolean }) {
+  const [d, setD] = useState<any>(null), [edit, setEdit] = useState<Record<string, string>>({}), [busy, setBusy] = useState('')
+  const load = () => api({ action: 'sendlog' }).then(setD).catch(() => setD({ pending: [], seqs: [], items: [], suppressed: [] }))
   useEffect(() => { load() }, [on])
-  if (!st) return null
-  const up = (st.upcoming || []).slice(0, 8), rec = (st.recent || []).slice(0, 5)
-  const when = (iso: string) => new Date(iso).toLocaleDateString('es', { weekday: 'short', day: 'numeric', month: 'short' })
+  if (!d) return null
+  const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
+  const decide = async (p: any, yes: boolean) => {
+    setBusy(p.id)
+    try {
+      const r = await api({ action: 'pitta-approve' }, 'POST', { id: p.id, approve: yes, ...(edit[p.id] && edit[p.id] !== p.body ? { body: edit[p.id] } : {}) })
+      toast(r.text || (yes ? 'Enviado' : 'Descartado'), r.ok ? undefined : 'err')
+    } catch (e: any) { toast(e?.message || 'No se pudo', 'err') } finally { setBusy(''); load() }
+  }
+  const active = (d.seqs || []).filter((s: any) => !s.stopped), stopped = (d.seqs || []).filter((s: any) => s.stopped).slice(0, 6)
   return (
-    <div className={`pz-grid2 ${on ? '' : 'pz-off'}`} style={{ marginBottom: 16 }}>
+    <div style={{ display: 'grid', gap: 16, marginBottom: 16 }}>
       <div className="pz-card">
-        <div className="pz-cap">Próximos seguimientos {on ? '' : '· en pausa'}</div>
-        {!up.length && <p className="pz-dim">Nadie en cola. Los leads nuevos entran solos.</p>}
-        {up.map((u: any) => (
-          <div key={u.id} className="pz-row static">
-            <button className="pz-grow" style={{ textAlign: 'left' }} onClick={() => openClient(u.id)}><b>{u.name}</b><small>Correo {u.step} de {u.totalSteps} · {u.paused ? 'pausado' : u.overdue ? 'sale en el próximo envío' : when(u.dueAt)}</small></button>
-            <button className="pz-act" onClick={() => api({ action: 'lead-autofollow' }, 'POST', { id: u.id, autofollow: !!u.paused }).then(() => { toast(u.paused ? 'Reanudado' : `${u.name.split(' ')[0]} fuera de la cadencia`); load() })}>{u.paused ? 'Reanudar' : 'Pausar'}</button>
+        <div className="pz-cap">Por aprobar · {d.pending.length}</div>
+        {!d.pending.length && <p className="pz-dim">Nada esperando. Cuando a alguien le toque un follow up, aparece aquí y te aviso por Telegram.</p>}
+        {d.pending.map((p: any) => (
+          <div key={p.id} className="pz-approve">
+            <div className="pz-inline" style={{ justifyContent: 'space-between', gap: 10 }}>
+              <button className="pz-link" style={{ marginTop: 0 }} onClick={() => openClient(p.lead_id)}><b>{p.name}</b> · follow up {p.n} de 4</button>
+              <small className="pz-dim">{p.why}</small>
+            </div>
+            <textarea rows={5} value={edit[p.id] ?? p.body} onChange={(e) => setEdit({ ...edit, [p.id]: e.target.value })} />
+            <small className="pz-dim">Si lo corriges, PITTA guarda tu versión para aprender cómo escribes. Antes de enviar vuelvo a revisar tu Gmail.</small>
+            <div className="pz-inline" style={{ gap: 8, marginTop: 8 }}>
+              <button className="pz-btn gold" disabled={!!busy} onClick={() => decide(p, true)}>{busy === p.id ? 'Revisando…' : 'Aprobar y enviar'}</button>
+              <button className="pz-btn" disabled={!!busy} onClick={() => decide(p, false)}>Descartar</button>
+            </div>
           </div>
         ))}
       </div>
-      <div className="pz-card">
-        <div className="pz-cap">Enviados recientemente</div>
-        {!rec.length && <p className="pz-dim">Aún no ha enviado ninguno.</p>}
-        {rec.map((r: any) => <button key={r.id + r.at} className="pz-row" onClick={() => openClient(r.id)}><span className="pz-grow"><b>{r.name}</b><small>Correo {r.step} · {r.at ? when(r.at) : ''}</small></span></button>)}
+      <div className="pz-grid2">
+        <div className={`pz-card ${on ? '' : 'pz-off'}`}>
+          <div className="pz-cap">En secuencia {on ? `· ${active.length}` : '· en pausa'}</div>
+          {!active.length && <p className="pz-dim">Nadie. Una persona entra aquí cuando le envías tu primer correo desde PITTA.</p>}
+          {active.map((s: any) => <button key={s.id} className="pz-row" onClick={() => openClient(s.id)}><span className="pz-grow"><b>{s.name}</b><small>{s.sent} de {s.total} enviados{s.next ? ` · próximo ${when(s.next)}` : ''}</small></span></button>)}
+          {!!stopped.length && <div className="pz-cap" style={{ marginTop: 14 }}>Detenidos</div>}
+          {stopped.map((s: any) => <button key={s.id} className="pz-row" onClick={() => openClient(s.id)}><span className="pz-grow"><b>{s.name}</b><small>{s.stopped.why}</small></span></button>)}
+        </div>
+        <div className="pz-card">
+          <div className="pz-cap">Registro · qué, cuándo y por qué</div>
+          {!d.items.length && <p className="pz-dim">Todavía no hay movimientos.</p>}
+          <div className="pz-log">{d.items.slice(0, 40).map((x: any, i: number) => (
+            <div key={i} className={`pz-logrow ${/^enviado/.test(x.result) ? 'ok' : /bloqueado|error/.test(x.result) ? 'bad' : ''}`}>
+              <small>{when(x.at)}</small>
+              <span><b>{x.name || x.to || 'PITTA'}</b> {x.kind === 'followup' ? `· follow up ${x.n}` : x.kind === 'baja' ? '· baja' : x.kind === 'ajuste' ? '' : '· correo'} — {x.result}{x.why ? <em> ({x.why})</em> : null}</span>
+            </div>))}</div>
+          {!!d.suppressed.length && <p className="pz-dim" style={{ marginTop: 10, fontSize: 12 }}>{d.suppressed.length} persona{d.suppressed.length > 1 ? 's' : ''} dada{d.suppressed.length > 1 ? 's' : ''} de baja: PITTA nunca más les escribe.</p>}
+        </div>
       </div>
     </div>
   )

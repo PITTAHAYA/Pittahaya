@@ -12,7 +12,7 @@
 // ============================================================
 
 const crypto = require("crypto");
-const { runAutoFollowups } = require("../lib/followup");
+const { runFollowups } = require("../lib/closer-guard.js");
 
 const responseHeaders = {
   "Cache-Control": "no-store",
@@ -51,7 +51,7 @@ module.exports = async function handler(req, res) {
   }
 
   try {
-    const result = await runAutoFollowups({});
+    const result = await runFollowups({});
     return res.status(200).json(result);
   } catch (err) {
     console.error("cron-followups error", String(err && err.message || err));

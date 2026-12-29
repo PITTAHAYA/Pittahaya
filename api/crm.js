@@ -1060,10 +1060,8 @@ Write every "message" and text in ${ctx.lang === 'en' ? 'ENGLISH' : 'SPANISH (tu
 // Piloto automático: correr el auto-envío ahora (botón admin del CRM) y
 // leer/cambiar el interruptor global.
 async function runFollowupsNow(req, res) {
-  const { runAutoFollowups } = require('../lib/followup');
-  const force = !!(req.body && req.body.force);
-  const result = await runAutoFollowups({ force });
-  return res.status(200).json(result);
+  const g = require('../lib/closer-guard.js');
+  return res.status(200).json(await g.runFollowups({ dryRun: !!(req.body && req.body.dryRun) }));
 }
 // Panorama completo del piloto automático para el panel de control.
 async function getAutopilotStats(req, res) {
@@ -1260,19 +1258,34 @@ async function setLeadAutofollow(req, res) {
 }
 
 async function getAutopilot(req, res) {
-  let enabled = true;
-  try {
-    const { data } = await supabase.from('crm_settings').select('value').eq('key', 'autopilot').single();
-    if (data && data.value && data.value.enabled === false) enabled = false;
-  } catch (e) { /* sin registro → encendido por defecto */ }
-  return res.status(200).json({ enabled });
+  const g = require('../lib/closer-guard.js');
+  return res.status(200).json(await g.autopilot());
 }
 async function setAutopilot(req, res) {
-  const enabled = !(req.body && req.body.enabled === false);
-  const { error } = await supabase.from('crm_settings')
-    .upsert({ key: 'autopilot', value: { enabled }, updated_at: new Date().toISOString() }, { onConflict: 'key' });
-  if (error) return res.status(500).json({ error: error.message });
-  return res.status(200).json({ enabled });
+  const g = require('../lib/closer-guard.js');
+  const cur = await g.getSetting('autopilot', {});
+  const b = req.body || {}, next = { ...cur };
+  if (typeof b.enabled === 'boolean') next.enabled = b.enabled;
+  if (typeof b.approve === 'boolean') next.approve = b.approve;
+  await g.setSetting('autopilot', next);
+  await g.log({ kind: 'ajuste', result: `piloto ${next.enabled === false ? 'en pausa' : 'encendido'} · aprobar follow ups ${next.approve === false ? 'no' : 'sí'}` });
+  return res.status(200).json(await g.autopilot());
+}
+// Registro de envíos y lista de bajas, para el panel Automático.
+async function getSendLog(req, res) {
+  const g = require('../lib/closer-guard.js');
+  const [log, sup] = await Promise.all([g.getSetting('pitta:sendlog', { items: [] }), g.getSetting('pitta:suppress', { list: {} })]);
+  const rows = (await supabase.from('crm_settings').select('key,value').or('key.like.pitta:pending:%,key.like.pitta:seq:%')).data || [];
+  const pending = rows.filter((r) => r.key.startsWith('pitta:pending:') && r.value && r.value.type === 'followup').map((r) => ({ id: r.key.slice(14), ...r.value })).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  const ids = rows.filter((r) => r.key.startsWith('pitta:seq:')).map((r) => r.key.slice(10));
+  const { data: ls } = ids.length ? await supabase.from('leads').select('id,name').in('id', ids) : { data: [] };
+  const nm = Object.fromEntries((ls || []).map((l) => [l.id, l.name]));
+  const seqs = rows.filter((r) => r.key.startsWith('pitta:seq:')).map((r) => {
+    const s = r.value || {}, sent = (s.touches || []).filter((t) => t.kind === 'followup' && t.status === 'sent').length;
+    const next = !s.stopped && sent < g.FU_DAYS.length ? new Date(new Date(s.anchorAt).getTime() + g.FU_DAYS[sent] * 86400000).toISOString() : null;
+    return { id: r.key.slice(10), name: nm[r.key.slice(10)] || 'Cliente', anchorAt: s.anchorAt, sent, total: g.FU_DAYS.length, next, stopped: s.stopped || null };
+  }).sort((a, b) => (a.stopped ? 1 : 0) - (b.stopped ? 1 : 0) || String(a.next).localeCompare(String(b.next)));
+  return res.status(200).json({ pending, seqs, items: (log.items || []).slice(0, 120), suppressed: Object.entries(sup.list || {}).map(([email, v]) => ({ email, ...v })) });
 }
 
 async function getAiFollowup(req, res, id) {
@@ -1598,7 +1611,7 @@ async function postPittaApprove(req, res) {
   const { approvePending } = require('../lib/pitta-agent.js');
   const id = String((req.body && req.body.id) || '').replace(/[^a-f0-9]/g, '').slice(0, 24);
   if (!id) return res.status(400).json({ error: 'id' });
-  return res.status(200).json(await approvePending(id, !!(req.body && req.body.approve)));
+  return res.status(200).json(await approvePending(id, !!(req.body && req.body.approve), req.body && req.body.body ? { body: String(req.body.body) } : null));
 }
 async function postPittaTelegramSetup(req, res) {
   const token = process.env.TELEGRAM_BOT_TOKEN, chat = process.env.TELEGRAM_CHAT_ID;
@@ -1619,21 +1632,12 @@ async function postSendEmail(req, res) {
   if (!isUuid(b.id)) return res.status(400).json({ error: 'id' });
   const subject = sanitize(b.subject, 200), body = String(b.body || '').slice(0, 6000);
   if (!subject || !body.trim()) return res.status(400).json({ error: 'Falta asunto o texto' });
-  const { data: lead } = await supabase.from('leads').select('id,name,email').eq('id', b.id).maybeSingle();
+  const { data: lead } = await supabase.from('leads').select('id,name,email,status,autofollow,source_page,country').eq('id', b.id).maybeSingle();
   if (!lead || !lead.email) return res.status(400).json({ error: 'El cliente no tiene correo' });
-  const key = process.env.RESEND_API_KEY;
-  let sent = false;
-  if (key) {
-    const esc = (t) => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
-    const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.LEAD_FROM_EMAIL || 'Pittahaya <hola@jfmcorporation.com>', to: [lead.email], reply_to: process.env.LEAD_TO_EMAIL || 'jfmcorp@jfmcorporation.com', subject,
-        html: `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.6;color:#1a1a1a;max-width:560px">${esc(body).replace(/\n/g, '<br>')}<p style="margin-top:22px;color:#9a8f7d;font-size:12px">Pittahaya · pittahaya.com</p></div>`, text: body }) });
-    sent = r.ok;
-    if (!r.ok) console.error('send_email', r.status, (await r.text()).slice(0, 200));
-  }
-  await supabase.from('lead_notes').insert({ lead_id: lead.id, author: 'PITTA', content: `${sent ? '✉️ Correo enviado' : '✉️ Correo NO enviado (falta RESEND_API_KEY)'}\nAsunto: ${subject}\n\n${body}` });
-  await supabase.from('leads').update({ last_followup_at: new Date().toISOString() }).eq('id', lead.id);
-  return res.status(200).json({ ok: true, sent });
+  const g = require('../lib/closer-guard.js');
+  const r = await g.sendToLead(lead, { subject, body, kind: b.kind === 'reply' ? 'reply' : 'first', why: 'enviado por Juan desde PITTA' });
+  if (b.original && b.original !== body) await g.learn(lead.id, { original: String(b.original).slice(0, 6000), final: body, subject }).catch(() => {});
+  return res.status(200).json({ ok: r.ok, sent: r.sent, error: r.sent ? null : r.why });
 }
 
 
@@ -1711,6 +1715,19 @@ module.exports = async function handler(req, res) {
     if (!gm.checkState(req.query.state) || !req.query.code) return back('error');
     try { await gm.exchange(supabase, String(req.query.code)); return back('ok'); } catch (e) { console.error('gmail_cb', e.message); return back('error'); }
   }
+  // Baja de un clic (pública, firmada). GET muestra la confirmación; POST da de baja
+  // (también lo usa el botón nativo de Gmail/Outlook vía List-Unsubscribe-Post).
+  if (req.query.action === 'unsub') {
+    const g = require('../lib/closer-guard.js');
+    const email = g.checkUnsub(req.query.e, req.query.t);
+    res.setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+    const page = (msg, form) => `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Pittahaya</title><body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#0b0a10;color:#f4f1f8;font-family:-apple-system,Arial,sans-serif"><div style="max-width:420px;padding:32px;text-align:center"><div style="letter-spacing:.24em;font-size:12px;color:#ff4fa3;margin-bottom:14px">PITTAHAYA</div><p style="font-size:17px;line-height:1.55">${msg}</p>${form || ''}</div></body>`;
+    if (!email) return res.status(400).send(page('Este enlace no es válido.'));
+    if (req.method === 'POST') { await g.suppress(email, 'enlace de baja', null); return res.status(200).send(page('Listo. No volverás a recibir correos de Pittahaya.<br>Si fue un error, responde cualquier correo anterior.')); }
+    const q = `?action=unsub&e=${encodeURIComponent(req.query.e)}&t=${encodeURIComponent(req.query.t)}`;
+    return res.status(200).send(page(`¿Dejar de recibir correos de Pittahaya en <b>${email.replace(/[<>&]/g, '')}</b>?`, `<form method="post" action="/api/crm${q}"><button style="margin-top:12px;padding:12px 22px;border:0;border-radius:12px;background:linear-gradient(120deg,#ff2e7e,#ff4fa3);color:#fff;font-size:15px;font-weight:600;cursor:pointer">Sí, darme de baja</button></form>`));
+  }
   // Cuerpo máximo para escrituras (evita payloads gigantes).
   if (req.method !== 'GET' && Number(req.headers['content-length'] || 0) > 200 * 1024) return res.status(413).json({ error: 'Solicitud demasiado grande' });
 
@@ -1764,7 +1781,13 @@ module.exports = async function handler(req, res) {
       if (req.method === 'POST') {
         const b = req.body || {};
         if (b.auto) { const cur = { ...AUTO_DEF, ...(await get('automations', {})) }; for (const k of ['newLead', 'brief', 'gcalSync']) if (typeof b.auto[k] === 'boolean') cur[k] = b.auto[k]; if (Number.isInteger(b.auto.briefHour) && b.auto.briefHour >= 5 && b.auto.briefHour <= 12) cur.briefHour = b.auto.briefHour; await put('automations', cur); }
-        if (typeof b.autopilot === 'boolean') await put('autopilot', { enabled: b.autopilot });
+        if (typeof b.autopilot === 'boolean' || typeof b.approve === 'boolean') {
+          const cur = await get('autopilot', {});
+          if (typeof b.autopilot === 'boolean') cur.enabled = b.autopilot;
+          if (typeof b.approve === 'boolean') cur.approve = b.approve;
+          await put('autopilot', cur);
+          await require('../lib/closer-guard.js').log({ kind: 'ajuste', result: `follow ups ${cur.enabled === false ? 'en pausa' : 'encendidos'} · aprobar cada uno: ${cur.approve === false ? 'no' : 'sí'}` });
+        }
         if (b.booking) {
           const cur = { ...BOOK_DEF, ...(await get('booking', {})) }, x = b.booking, HM = /^([01]\d|2[0-3]):[0-5]\d$/;
           if (typeof x.enabled === 'boolean') cur.enabled = x.enabled;
@@ -1779,7 +1802,7 @@ module.exports = async function handler(req, res) {
         }
       }
       const pilot = await get('autopilot', { enabled: true }), pitta = await get('pitta:enabled', { on: false });
-      return res.status(200).json({ auto: { ...AUTO_DEF, ...(await get('automations', {})) }, autopilot: pilot.enabled !== false, booking: { ...BOOK_DEF, ...(await get('booking', {})) }, ai: !!pitta.on, telegram: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID), businessTz: 'America/Vancouver' });
+      return res.status(200).json({ auto: { ...AUTO_DEF, ...(await get('automations', {})) }, autopilot: pilot.enabled !== false, approve: pilot.approve !== false, booking: { ...BOOK_DEF, ...(await get('booking', {})) }, ai: !!pitta.on, telegram: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID), businessTz: 'America/Vancouver' });
     }
     // Datos financieros que el CRM no tiene en tablas: saldo de caja y clientes con pago mensual (MRR).
     if (action === 'pitta-finance') {
@@ -1817,6 +1840,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET'  && action === 'calendar-url') return await getCalendarUrl(req, res);
     if (req.method === 'GET' && action === 'ai-followup' && id) return await getAiFollowup(req, res, id);
     if (req.method === 'GET'   && action === 'autopilot') return await getAutopilot(req, res);
+    if (req.method === 'GET'   && action === 'sendlog') return await getSendLog(req, res);
     if (req.method === 'GET'   && action === 'autopilot-stats') return await getAutopilotStats(req, res);
     if (req.method === 'POST'  && action === 'lead-autofollow') return await setLeadAutofollow(req, res);
     // Documentos del cliente (solo admin: no están en la lista del contador)

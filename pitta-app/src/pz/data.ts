@@ -105,7 +105,11 @@ export const toggleTask = (taskId: string, completed: boolean) => act(() => api(
 /** date/time = hora local de Juan; se guarda en hora de Vancouver ("· 13:00 PT"). */
 export const scheduleMeeting = (id: string, what: string, date: string, time: string) =>
   act(() => { const b = toBusiness(date, time); return api({ action: 'task', id }, 'POST', { title: `📅 ${what}${b.suffix}`, due_date: b.date }) }, useP.getState().gcal.state === 'ok' ? '📅 Agendada · también en tu Google Calendar' : '📅 Agendada · ya está en tu mundo')
-export const sendEmail = (id: string, subject: string, body: string) => act(() => api({ action: 'send-email' }, 'POST', { id, subject, body }), '✉ Correo enviado')
+export const sendEmail = (id: string, subject: string, body: string, original?: string) => act(async () => {
+  const r = await api({ action: 'send-email' }, 'POST', { id, subject, body, original })
+  if (!r.sent) throw new Error('No se envió: ' + (r.error || 'motivo desconocido'))
+  return r
+}, '✉ Enviado desde tu Gmail')
 export const logPayment = (l: Lead, amount: number) => {
   const total = (Number(l.amount_paid) || 0) + amount, value = Number(l.deal_value) || 0
   return act(async () => {
