@@ -232,9 +232,10 @@ async function getLead(req, res, id) {
 async function createLead(req, res) {
   const b = req.body || {};
   const name  = sanitize(b.name, 100);
-  const email = sanitize(b.email, 200);
-  if (!name || !email) return res.status(400).json({ error: 'Nombre y correo son obligatorios' });
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Correo no válido' });
+  const email = sanitize(b.email, 200) || '';
+  if (!name) return res.status(400).json({ error: 'El nombre es obligatorio' });
+  if (!email && !sanitize(b.phone, 40) && !sanitize(b.social, 400)) return res.status(400).json({ error: 'Pon un correo, un teléfono o una red social' });
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return res.status(400).json({ error: 'Correo no válido' });
 
   const statuses   = ['new','contacted','qualified','proposal_sent','won','lost'];
   const priorities = ['cold','warm','hot'];
@@ -1586,6 +1587,17 @@ async function postPittaTelegramSetup(req, res) {
 }
 
 
+// Captura de pantalla → prospecto (lib/prospect.js). Nunca envía nada.
+async function postPittaProspect(req, res) {
+  const b = req.body || {};
+  const image = String(b.image || '').replace(/^data:[^,]+,/, '');
+  if (!image || image.length > 3_500_000 || !/^[A-Za-z0-9+/=]+$/.test(image)) return res.status(400).json({ error: 'Imagen no válida (máx. ~2.5 MB)' });
+  const r = await require('../lib/prospect.js').fromScreenshot({ image, mediaType: String(b.mediaType || 'image/jpeg') });
+  const msg = { ai_off: 'PITTA está dormida: enciéndela para leer capturas.', no_key: 'Falta LLM_API_KEY en Vercel.', no_es_negocio: 'No veo un negocio en esa captura.', formato: 'Formato no válido (usa PNG o JPG).' };
+  if (r.error) return res.status(r.error === 'no_es_negocio' ? 200 : 400).json({ ok: false, error: msg[r.error] || ('No pude leerla: ' + r.error), read: r.read || null });
+  return res.status(200).json(r);
+}
+
 // Correo a un cliente escrito/aprobado por Juan en PITTA (él pulsó "Enviar").
 async function postSendEmail(req, res) {
   const b = req.body || {};
@@ -1734,6 +1746,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET'  && action === 'pitta-power') return await getPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
+    if (req.method === 'POST' && action === 'pitta-prospect') return await postPittaProspect(req, res);
     if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
     // Automatizaciones: un solo lugar con interruptores (cada cron/acción lee su clave antes de actuar).
     if (action === 'automations') {

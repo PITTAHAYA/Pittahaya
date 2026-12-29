@@ -476,3 +476,10 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 
 .pz-logrow small { color: rgba(244,241,248,.45); } .pz-logrow em { color: rgba(244,241,248,.45); font-style: normal; }
 .pz-logrow.ok { box-shadow: inset 2px 0 0 #8fd18a; } .pz-logrow.bad { box-shadow: inset 2px 0 0 #ff4fa3; }
 @media (max-width: 820px) { .pz-logrow { grid-template-columns: 1fr; gap: 2px; } }
+
+/* captura → prospecto */
+.pz-shot { max-height: min(86vh, 760px); overflow-y: auto; max-width: calc(100vw - 24px); }
+.pz-drop.has { padding: 6px; } .pz-drop img { display: block; max-width: 100%; max-height: 300px; margin: 0 auto; border-radius: 10px; }
+.pz-shot-out { display: flex; flex-direction: column; gap: 6px; } .pz-shot-out p { margin: 0; font-size: 13.5px; } .pz-shot-out .pz-link { margin: 0; text-align: left; font-size: 15px; }
+.pz-shot textarea { width: 100%; resize: vertical; padding: 12px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); color: inherit; font: inherit; font-size: 13.5px; line-height: 1.5; }
+@media (max-width: 600px) { .pz-sheet.center.pz-shot { width: calc(100vw - 24px); } .pz-drop img { max-height: 200px; } }

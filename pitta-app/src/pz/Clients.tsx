@@ -4,6 +4,7 @@ const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qual
 /** Mismo planeta/avatar que en la galaxia; si aún no existe, uno con el tono del nombre. */
 const nebOf = (l: { id: string; name: string }) => useStore.getState().clients.find((c) => c.id === String(l.id)) || { id: l.id, hue: [...String(l.id)].reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 360, 7), name: l.name || '?', initial: (l.name || '?').slice(0, 1).toUpperCase() }
 import { useMemo, useState } from 'react'
+import { ProspectShot } from './Prospect'
 import { balance, createLead, cur, daysSince, flag, health, money, openClient, setStage, STAGE_COLOR, STAGE_ES, STAGES, useP, type Lead, type Stage, download, toast } from './data'
 
 /** Todos tus clientes, en un botón. Lista o tablero por etapa (arrastrar para mover). */
@@ -11,7 +12,7 @@ export function ClientsView() {
   const leads = useP((s) => s.leads)
   const [mode, setMode] = useState<'list' | 'board'>('list')
   const [q, setQ] = useState(''), [st, setSt] = useState<'all' | Stage>('all'), [ct, setCt] = useState('all'), [sort, setSort] = useState<'recent' | 'value' | 'cold'>('recent')
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(false), [shot, setShot] = useState(false)
   const list = useMemo(() => {
     const n = q.toLowerCase()
     return leads.filter((l) => (st === 'all' || l.status === st) && (ct === 'all' || l.country === ct) && (!n || [l.name, l.company, l.email, l.phone, l.service].join(' ').toLowerCase().includes(n)))
@@ -25,6 +26,7 @@ export function ClientsView() {
         <div className="pz-seg">{(['list', 'board'] as const).map((m) => <button key={m} className={mode === m ? 'on' : ''} onClick={() => setMode(m)}>{m === 'list' ? 'Lista' : 'Tablero'}</button>)}</div>
         <div className="pz-inline">
           <button className="pz-btn" onClick={() => download({ action: 'export' }, `pittahaya-clientes-${new Date().toISOString().slice(0, 10)}.csv`).then(() => toast('CSV descargado')).catch(() => toast('No se pudo exportar', 'err'))}>Exportar CSV</button>
+          <button className="pz-btn" onClick={() => setShot(true)}>Desde captura</button>
           <button className="pz-btn gold" onClick={() => setAdding(true)}>＋ Nuevo cliente</button>
         </div>
       </div>
@@ -51,6 +53,7 @@ export function ClientsView() {
         </div>
       ) : <Board list={list} />}
       {adding && <NewClient done={() => setAdding(false)} />}
+      {shot && <ProspectShot done={() => setShot(false)} />}
     </div>
   )
 }
