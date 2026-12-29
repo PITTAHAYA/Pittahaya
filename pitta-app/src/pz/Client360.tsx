@@ -9,7 +9,7 @@ const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qual
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { localZoneName, wallIn } from './time'
-import { addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
+import { loadAll, addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
 
 type Tab = 'sum' | 'conv' | 'proj' | 'money' | 'files' | 'notes' | 'time'
 
@@ -344,7 +344,7 @@ function EditForm({ l, done }: { l: Lead; done: () => void }) {
     <form onSubmit={(e) => { e.preventDefault(); const p: Record<string, unknown> = {}; F.forEach((k) => { if (f[k] !== String(l[k] ?? '')) p[k] = k === 'deal_value' ? Number(f[k]) || 0 : f[k] }); if (!Object.keys(p).length) return done(); updateLead(l.id, p).then(() => { done(); openClient(l.id, true) }).catch(() => {}) }}>
       <h3 className="serif">Editar</h3>
       {F.map((k) => <label key={k} className="pz-field"><span>{LBL[k]}</span><input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>)}
-      <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Guardar</button></div>
+      <div className="pz-inline"><button type="button" className="pz-btn danger" onClick={() => { if (!confirm(`¿Eliminar a ${l.name}? Se borra del CRM con sus notas, tareas, memoria y borradores pendientes. No se puede deshacer.`)) return; api({ action: 'lead', id: l.id }, 'DELETE').then(() => { toast('Cliente eliminado'); done(); closeClient(); loadAll() }).catch(fail) }}>Eliminar cliente</button><div className="pz-grow" /><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Guardar</button></div>
     </form>
   )
 }

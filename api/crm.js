@@ -378,10 +378,16 @@ async function deleteTask(req, res, taskId) {
 
 // Delete a lead and its related notes/tasks (in case the FK isn't ON DELETE CASCADE).
 async function deleteLead(req, res, id) {
+  if (!isUuid(id)) return res.status(400).json({ error: 'id de lead inválido' });
   await supabase.from('lead_notes').delete().eq('lead_id', id);
   await supabase.from('lead_tasks').delete().eq('lead_id', id);
   const { error } = await supabase.from('leads').delete().eq('id', id);
   if (error) return res.status(500).json({ error: error.message });
+  // Lo del closer para ese cliente: secuencia, memoria y borradores pendientes.
+  await supabase.from('crm_settings').delete().in('key', ['pitta:seq:' + id, 'pitta:mem:' + id]);
+  const { data: pend } = await supabase.from('crm_settings').select('key,value').like('key', 'pitta:pending:%');
+  const gone = (pend || []).filter((p) => p.value && p.value.lead_id === id).map((p) => p.key);
+  if (gone.length) await supabase.from('crm_settings').delete().in('key', gone);
   return res.status(200).json({ success: true });
 }
 
