@@ -52,6 +52,7 @@ export function AutomationsView() {
       </div>
 
       <FollowupDesk on={c.autopilot} />
+      <StyleDesk />
 
       <div className={`pz-card big ${b.enabled ? '' : 'pz-off'}`}>
         <div className="pz-cap">Horario de reservas · hora de Vancouver</div>
@@ -81,7 +82,7 @@ function Auto({ on, onChange, title, desc, tag, risk, disabled }: { on: boolean;
 /** Mesa de follow ups: lo que espera tu aprobación, quién está en secuencia y el registro completo. */
 function FollowupDesk({ on }: { on: boolean }) {
   const [d, setD] = useState<any>(null), [edit, setEdit] = useState<Record<string, string>>({}), [busy, setBusy] = useState('')
-  const load = () => api({ action: 'sendlog' }).then(setD).catch(() => setD({ pending: [], seqs: [], items: [], suppressed: [] }))
+  const load = () => api({ action: 'sendlog' }).then((r) => setD({ pending: [], seqs: [], items: [], suppressed: [], ...(r || {}) })).catch(() => setD({ pending: [], seqs: [], items: [], suppressed: [] }))
   useEffect(() => { load() }, [on])
   if (!d) return null
   const when = (iso: string) => new Date(iso).toLocaleString([], { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })
@@ -101,7 +102,7 @@ function FollowupDesk({ on }: { on: boolean }) {
         {d.pending.map((p: any) => (
           <div key={p.id} className="pz-approve">
             <div className="pz-inline" style={{ justifyContent: 'space-between', gap: 10 }}>
-              <button className="pz-link" style={{ marginTop: 0 }} onClick={() => openClient(p.lead_id)}><b>{p.name}</b> · follow up {p.n} de 4</button>
+              <button className="pz-link" style={{ marginTop: 0 }} onClick={() => openClient(p.lead_id)}><b>{p.name}</b> · {p.type === 'followup' ? `follow up ${p.n} de 4` : 'primer correo'}</button>
               <small className="pz-dim">{p.why}</small>
             </div>
             <textarea rows={5} value={edit[p.id] ?? p.body} onChange={(e) => setEdit({ ...edit, [p.id]: e.target.value })} />
@@ -113,6 +114,7 @@ function FollowupDesk({ on }: { on: boolean }) {
           </div>
         ))}
       </div>
+      {d.results && d.results.totals.sent > 0 && <Results r={d.results} />}
       <div className="pz-grid2">
         <div className={`pz-card ${on ? '' : 'pz-off'}`}>
           <div className="pz-cap">En secuencia {on ? `· ${active.length}` : '· en pausa'}</div>
@@ -141,4 +143,57 @@ function GreetVoice() {
   const [on, setOn] = useState(localStorage.getItem('pitta_greet_voice') !== '0')
   return <Auto on={on} onChange={(v) => { localStorage.setItem('pitta_greet_voice', v ? '1' : '0'); setOn(v); toast(v ? 'PITTA te saludará en voz alta al entrar' : 'Saludo solo en texto') }} title="Saludo y resumen al entrar"
     desc="Al abrir PITTA te saluda según tu hora y te dice cuántos clientes tienes, quién espera respuesta, tus reuniones de hoy y cuánto te deben. Una vez por sesión." tag="Este dispositivo" />
+}
+
+/** Qué está funcionando: respuestas, reuniones y ventas ligadas al correo que las trajo. */
+function Results({ r }: { r: { by: Record<string, { sent: number; reply: number; meeting: number; won: number }>; totals: { sent: number; reply: number; meeting: number; won: number; lost: number }; recent: any[] } }) {
+  const pct = (a: number, b: number) => (b ? Math.round((a / b) * 100) + '%' : '—')
+  const OUT: Record<string, string> = { reply: 'respondió', meeting: 'agendó reunión', qualified: 'calificó', proposal_sent: 'pidió propuesta', won: 'compró', lost: 'se perdió' }
+  const rows = Object.entries(r.by).sort(([a], [b]) => a.localeCompare(b))
+  return (
+    <div className="pz-card">
+      <div className="pz-cap">Resultados · {r.totals.sent} correos · {pct(r.totals.reply, r.totals.sent)} respondieron · {r.totals.meeting} reuniones · {r.totals.won} ventas</div>
+      <div className="pz-results">
+        {rows.map(([k, v]) => <div key={k} className="pz-row"><span className="pz-grow"><b>{k === 'first' ? 'Primer correo' : k === 'reply' ? 'Respuestas tuyas' : k.replace('followup', 'Follow up')}</b><small>{v.sent} enviados</small></span><span className="mono">{pct(v.reply, v.sent)}</span></div>)}
+      </div>
+      {!!r.recent.length && <small className="pz-dim">Último: {r.recent[0].name || 'un cliente'} {OUT[r.recent[0].outcome] || r.recent[0].outcome}{r.recent[0].subject ? ` tras “${r.recent[0].subject}”` : ''}. PITTA aprende de los correos que funcionan.</small>}
+    </div>
+  )
+}
+
+/** Tu estilo: PITTA propone correos reales de tu Gmail enviado; sólo usa los que apruebas. */
+function StyleDesk() {
+  type Mail = { id: string; to: string; subject: string; date: string; body: string }
+  const [st, setSt] = useState<{ candidates: Mail[]; approved: Mail[] } | null>(null)
+  const [busy, setBusy] = useState(false), [open, setOpen] = useState<string | null>(null)
+  const norm = (r: any) => ({ candidates: [], approved: [], ...(r || {}) })
+  useEffect(() => { api({ action: 'pitta-style' }).then((r) => setSt(norm(r))).catch(() => setSt(norm(null))) }, [])
+  const refresh = async () => {
+    setBusy(true)
+    try { const r = await api({ action: 'pitta-style' }, 'POST', { refresh: true }); if (r.error) toast(r.error, 'err'); else { setSt(norm(r)); toast(r.added ? `${r.added} correos tuyos para revisar` : 'No encontré correos nuevos que sirvan') } } catch (e) { toast(String((e as Error).message || e), 'err') }
+    setBusy(false)
+  }
+  const decide = (id: string, what: 'approve' | 'reject' | 'remove') => api({ action: 'pitta-style' }, 'POST', { id, what }).then((r) => setSt(norm(r))).catch(() => toast('No se pudo guardar', 'err'))
+  if (!st) return null
+  return (
+    <div className="pz-card" style={{ marginTop: 16 }}>
+      <div className="pz-inline" style={{ justifyContent: 'space-between', gap: 10 }}>
+        <div className="pz-cap">Tu estilo · {st.approved.length} de 12 aprobados</div>
+        <button className="pz-btn" disabled={busy} onClick={refresh}>{busy ? 'Leyendo tu Gmail…' : 'Buscar en mi Gmail enviado'}</button>
+      </div>
+      <p className="pz-dim">PITTA escribe como tú usando sólo los correos que apruebas aquí. Elige los que suenan a ti con clientes. Nada de esto se envía a nadie.</p>
+      {st.candidates.map((m) => (
+        <div key={m.id} className="pz-approve">
+          <button className="pz-row" onClick={() => setOpen(open === m.id ? null : m.id)}><span className="pz-grow"><b>{m.subject || '(sin asunto)'}</b><small>{m.to} · {m.date}</small></span></button>
+          {open === m.id && <pre className="pz-mailbody">{m.body}</pre>}
+          <div className="pz-inline" style={{ gap: 8 }}>
+            <button className="pz-btn gold" onClick={() => decide(m.id, 'approve')}>Suena a mí</button>
+            <button className="pz-btn" onClick={() => decide(m.id, 'reject')}>No</button>
+          </div>
+        </div>
+      ))}
+      {!!st.approved.length && <div className="pz-cap" style={{ marginTop: 14 }}>Aprobados</div>}
+      {st.approved.map((m) => <div key={m.id} className="pz-row"><span className="pz-grow"><b>{m.subject || '(sin asunto)'}</b><small>{m.to} · {m.date}</small></span><button className="pz-act ghost" onClick={() => decide(m.id, 'remove')}>Quitar</button></div>)}
+    </div>
+  )
 }

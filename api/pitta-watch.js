@@ -3,7 +3,8 @@
 // PITTA vigila el negocio aunque nadie abra el CRM (Vercel Cron cada 10 min).
 // · Lead nuevo → lo analiza, prepara la primera respuesta y te escribe por
 //   Telegram con botón ✅ Enviar (nada sale sin tu aprobación).
-// · Cada mañana (8:00 Ecuador) → informe del día por Telegram.
+// · Cada mañana (hora elegida en Automático, Vancouver) → informe del día por Telegram,
+//   con la lista del closer (lib/morning.js): respuestas que esperan, borradores, próximos pasos.
 // Seguridad: exige CRON_SECRET (como el cron de seguimientos).
 // ============================================================
 const crypto = require("crypto");
@@ -41,15 +42,18 @@ module.exports = async function handler(req, res) {
     }
   } catch (e) { console.error("pitta_watch_leads", e.message); }
 
-  // 2) Informe de la mañana (una vez al día, desde las 8:00 de Ecuador)
+  // 2) Informe de la mañana (una vez al día, desde la hora elegida)
   // Hora del negocio: Vancouver, UTC−7 fijo (B.C. ya no cambia la hora).
   const { wall } = require("../lib/gcal.js"), w = wall(now.getTime());
   const ecHour = Number(w.hm.slice(0, 2)), ecDay = w.date;
   if (auto.brief && ecHour >= auto.briefHour && state.lastBrief !== ecDay) {
     try {
-      const r = await runPitta("Give me my morning briefing: call business_overview, then tell me who is waiting for a reply, meetings today, who is going silent (names and days), money owed, and the one thing I should do first. Warm greeting, max 120 words.", { lang: "es", channel: "telegram" });
+      const morning = require("../lib/morning.js"), sum = await morning.build();
+      let r = await runPitta(`Give me my morning briefing. This is today's closer list in priority order (replies waiting for me, drafts to approve, agreed next steps due, meetings, new leads, follow ups going out, money due): ${JSON.stringify(sum.items.slice(0, 15))}. Call business_overview if you need more. Tell me in order what to do today with names, and the one thing to do first. Warm greeting to Juanfer, max 130 words.`, { lang: "es", channel: "telegram" }).catch(() => null);
+      if (!r || !r.text) r = { text: morning.toText(sum) }; // si Claude falla, igual llega la lista
       r.text = "☀️ " + r.text;
       await deliver(chat, r);
+      await setSetting("pitta:morning", { date: sum.date, at: new Date().toISOString(), n: sum.items.length });
       state.lastBrief = ecDay; out.brief = true;
     } catch (e) { console.error("pitta_watch_brief", e.message); }
   }

@@ -32,7 +32,7 @@ export function Client360() {
 
 function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const [tab, setTab] = useState<Tab>('sum')
-  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv'>(null)
+  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv' | 'paste'>(null)
   useEffect(() => { setTab('sum'); setModal(null) }, [l.id])
   const compose = useP((s) => s.compose)
   useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : compose.intent === 'inv' ? 'inv' : 'mail'); if (compose.intent === 'meet' || compose.intent === 'inv') useP.setState({ compose: null }) } }, [compose, l.id])
@@ -114,8 +114,8 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
       {/* ¿Qué nos hemos dicho? Correos enviados + llamadas/WhatsApp registrados. */}
       {tab === 'conv' && (
         <section className="pz-block">
-          <div className="pz-inline">{l.email && <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>}{wa && <a className="pz-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}</div>
-          {!conv.length && <p className="pz-dim">Aún no hay conversaciones registradas. Los correos que envíes desde aquí se guardan solos; las respuestas aparecerán cuando conectemos Gmail.</p>}
+          <div className="pz-inline">{l.email && <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>}{wa && <a className="pz-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}<button className="pz-btn" onClick={() => setModal('paste')}>Pegar WhatsApp / Instagram</button></div>
+          {!conv.length && <p className="pz-dim">Aún no hay conversaciones. Los correos que envíes desde aquí y sus respuestas en Gmail se guardan solos; lo de WhatsApp o Instagram pégalo con el botón.</p>}
           {conv.map((n) => { const mail = /^✉️/.test(n.content); const [head, ...rest] = n.content.split('\n\n'); return <details key={n.id} className="pz-mail"><summary><b>{mail ? (/Asunto: (.*)/.exec(head) || [])[1] || 'Correo' : n.content.slice(0, 60)}</b><small>{new Date(n.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {mail ? (/NO enviado/.test(head) ? 'no enviado' : 'correo enviado') : 'llamada / mensaje'}</small></summary><p>{mail ? rest.join('\n\n') : n.content}</p></details> })}
         </section>
       )}
@@ -161,6 +161,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
           <motion.div className="pz-sheet" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 30, opacity: 0 }}>
             {modal === 'meet' && <MeetForm l={l} done={() => setModal(null)} />}
             {modal === 'mail' && <MailForm l={l} done={() => setModal(null)} />}
+            {modal === 'paste' && <PasteForm l={l} done={() => setModal(null)} />}
             {modal === 'pay' && <PayForm l={l} done={() => setModal(null)} />}
             {modal === 'inv' && <InvoiceForm l={l} done={() => setModal(null)} />}
             {modal === 'edit' && <EditForm l={l} done={() => setModal(null)} />}
@@ -257,6 +258,47 @@ function MeetForm({ l, done }: { l: Lead; done: () => void }) {
       <div className="pz-inline"><input type="date" value={d} onChange={(e) => setD(e.target.value)} /><input type="time" value={t} onChange={(e) => setT(e.target.value)} /></div>
       <p className="pz-dim">Hora de {localZoneName()} (tu hora). Aparecerá en tu mundo y en tu Google Calendar.</p>
       <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Agendar</button></div>
+    </form>
+  )
+}
+
+/** Pegar lo que el cliente escribió por WhatsApp/Instagram: PITTA lo recuerda, para los follow ups por correo y propone la respuesta. */
+function PasteForm({ l, done }: { l: Lead; done: () => void }) {
+  const [ch, setCh] = useState<'whatsapp' | 'instagram' | 'llamada'>('whatsapp'), [who, setWho] = useState<'client' | 'juan'>('client')
+  const [t, setT] = useState(''), [busy, setBusy] = useState(false), [reply, setReply] = useState<{ body: string; why: string } | null>(null)
+  const save = async () => {
+    if (!t.trim() || busy) return
+    setBusy(true)
+    try {
+      const r = await api({ action: 'pitta-paste' }, 'POST', { id: l.id, channel: ch, who, text: t })
+      toast(r.stopped ? 'Guardado · follow ups por correo detenidos' : 'Guardado en su conversación')
+      openClient(l.id, true)
+      if (r.draft?.body) setReply(r.draft); else done()
+    } catch (e) { fail(e) } finally { setBusy(false) }
+  }
+  const wa = String(l.phone || '').replace(/\D/g, '')
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); save() }}>
+      <h3 className="serif">{reply ? 'Respuesta sugerida' : `Conversación con ${l.name.split(' ')[0]}`}</h3>
+      {!reply ? (
+        <>
+          <div className="pz-seg">{(['whatsapp', 'instagram', 'llamada'] as const).map((c) => <button type="button" key={c} className={ch === c ? 'on' : ''} onClick={() => setCh(c)}>{{ whatsapp: 'WhatsApp', instagram: 'Instagram', llamada: 'Llamada' }[c]}</button>)}</div>
+          <div className="pz-seg">{(['client', 'juan'] as const).map((w) => <button type="button" key={w} className={who === w ? 'on' : ''} onClick={() => setWho(w)}>{w === 'client' ? 'Escribió el cliente' : 'Escribí yo'}</button>)}</div>
+          <textarea value={t} onChange={(e) => setT(e.target.value)} rows={8} placeholder={ch === 'llamada' ? 'Qué se habló en la llamada' : 'Pega aquí el mensaje o la conversación'} autoFocus />
+          <small className="pz-dim">{who === 'client' ? 'Si el cliente respondió, PITTA detiene los follow ups por correo y te propone qué contestar.' : 'PITTA lo guarda en su memoria para el próximo mensaje.'}</small>
+          <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold" disabled={busy || !t.trim()}>{busy ? 'Guardando…' : 'Guardar'}</button></div>
+        </>
+      ) : (
+        <>
+          <textarea value={reply.body} onChange={(e) => setReply({ ...reply, body: e.target.value })} rows={7} />
+          {reply.why && <small className="pz-dim">{reply.why}</small>}
+          <div className="pz-inline">
+            <button type="button" className="pz-btn" onClick={done}>Cerrar</button>
+            <button type="button" className="pz-btn" onClick={() => navigator.clipboard.writeText(reply.body).then(() => toast('Copiado'))}>Copiar</button>
+            {ch === 'whatsapp' && wa && <a className="pz-btn gold" href={`https://wa.me/${wa}?text=${encodeURIComponent(reply.body)}`} target="_blank" rel="noopener" onClick={done}>Abrir en WhatsApp</a>}
+          </div>
+        </>
+      )}
     </form>
   )
 }

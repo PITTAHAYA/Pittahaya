@@ -315,6 +315,7 @@ async function updateLead(req, res, id) {
     if (Object.keys(core).length) ({ error } = await supabase.from('leads').update(core).eq('id', id));
   }
   if (error) return res.status(500).json({ error: error.message });
+  if (updates.status && ['qualified', 'proposal_sent', 'won', 'lost'].includes(updates.status)) await require('../lib/closer-guard.js').recordOutcome(id, updates.status).catch(() => {});
   return res.status(200).json({ success: true });
 }
 
@@ -339,6 +340,7 @@ async function addTask(req, res, leadId) {
   if (!title) return res.status(400).json({ error: 'La tarea necesita un título' });
   const { data, error } = await supabase.from('lead_tasks').insert({ lead_id: leadId, title, due_date }).select().single();
   if (error) return res.status(500).json({ error: error.message });
+  if (/^📅/.test(title)) await require('../lib/closer-guard.js').recordOutcome(leadId, 'meeting').catch(() => {});
   // Reunión con hora → también en el Google Calendar de Juan (sin invitar al cliente: eso requiere su aprobación).
   let google = null;
   const gcal = require('../lib/gcal.js');
@@ -1246,7 +1248,7 @@ async function getSendLog(req, res) {
   const g = require('../lib/closer-guard.js');
   const [log, sup] = await Promise.all([g.getSetting('pitta:sendlog', { items: [] }), g.getSetting('pitta:suppress', { list: {} })]);
   const rows = (await supabase.from('crm_settings').select('key,value').or('key.like.pitta:pending:%,key.like.pitta:seq:%')).data || [];
-  const pending = rows.filter((r) => r.key.startsWith('pitta:pending:') && r.value && r.value.type === 'followup').map((r) => ({ id: r.key.slice(14), ...r.value })).sort((a, b) => String(a.created).localeCompare(String(b.created)));
+  const pending = rows.filter((r) => r.key.startsWith('pitta:pending:') && r.value).map((r) => ({ id: r.key.slice(14), ...r.value })).sort((a, b) => String(a.created).localeCompare(String(b.created)));
   const ids = rows.filter((r) => r.key.startsWith('pitta:seq:')).map((r) => r.key.slice(10));
   const { data: ls } = ids.length ? await supabase.from('leads').select('id,name').in('id', ids) : { data: [] };
   const nm = Object.fromEntries((ls || []).map((l) => [l.id, l.name]));
@@ -1255,7 +1257,8 @@ async function getSendLog(req, res) {
     const next = !s.stopped && sent < g.FU_DAYS.length ? new Date(new Date(s.anchorAt).getTime() + g.FU_DAYS[sent] * 86400000).toISOString() : null;
     return { id: r.key.slice(10), name: nm[r.key.slice(10)] || 'Cliente', anchorAt: s.anchorAt, sent, total: g.FU_DAYS.length, next, stopped: s.stopped || null };
   }).sort((a, b) => (a.stopped ? 1 : 0) - (b.stopped ? 1 : 0) || String(a.next).localeCompare(String(b.next)));
-  return res.status(200).json({ pending, seqs, items: (log.items || []).slice(0, 120), suppressed: Object.entries(sup.list || {}).map(([email, v]) => ({ email, ...v })) });
+  const results = await g.outcomeStats().catch(() => null);
+  return res.status(200).json({ pending, seqs, results, items: (log.items || []).slice(0, 120), suppressed: Object.entries(sup.list || {}).map(([email, v]) => ({ email, ...v })) });
 }
 
 async function getAiFollowup(req, res, id) {
@@ -1476,7 +1479,7 @@ async function getPittaBrief(req, res) {
   let text = !pOn ? null : await pittaLLM(PITTA_SYS(lang),
     `Write Juan's spoken morning briefing (max 90 words, 3-5 short sentences) from this CRM data. Start with a greeting for the time of day using his name. Prioritize: who is waiting for a first reply, meetings, clients going silent (say their names and how many days), money owed. End with the single most valuable next action. Data: ${JSON.stringify(facts)}`, 400);
   if (!text) {
-    const en = lang === 'en', h = Number(facts.hour_local);
+    const en = lang === 'en', h = Number(facts.hour_local_vancouver);
     const g = en ? (h < 12 ? 'Good morning' : h < 19 ? 'Good afternoon' : 'Good evening') : (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches');
     const parts = [`${g}, Juan.`];
     if (f.new24.length) parts.push(en ? `You have ${f.new24.length} new lead${f.new24.length > 1 ? 's' : ''} today.` : `Hoy tienes ${f.new24.length} lead${f.new24.length > 1 ? 's' : ''} nuevo${f.new24.length > 1 ? 's' : ''}.`);
@@ -1586,6 +1589,37 @@ async function postPittaTelegramSetup(req, res) {
   return res.status(j.ok ? 200 : 500).json({ ok: !!j.ok, description: j.description || null });
 }
 
+
+// Juan pega una conversación de WhatsApp/Instagram. Si el cliente respondió por ahí,
+// también se detienen los follow ups por correo (respondió = no más follow ups).
+async function postPittaPaste(req, res) {
+  const b = req.body || {};
+  if (!isUuid(b.id)) return res.status(400).json({ error: 'id' });
+  const channel = ['whatsapp', 'instagram', 'llamada', 'otro'].includes(b.channel) ? b.channel : 'otro';
+  const who = b.who === 'juan' ? 'juan' : 'client';
+  const text = String(b.text || '').replace(/\u0000/g, '').trim().slice(0, 6000);
+  if (!text) return res.status(400).json({ error: 'Pega el mensaje' });
+  const { data: lead } = await supabase.from('leads').select('id,name,email,company,status,message,created_at,source_page,country,service,deal_value,social').eq('id', b.id).maybeSingle();
+  if (!lead) return res.status(404).json({ error: 'Cliente no encontrado' });
+  const label = { whatsapp: 'WhatsApp', instagram: 'Instagram', llamada: 'Llamada', otro: 'Mensaje' }[channel];
+  await supabase.from('lead_notes').insert({ lead_id: lead.id, author: who === 'client' ? `${lead.name} (${label})` : `Juan (${label})`, content: `💬 ${label} · ${who === 'client' ? 'el cliente escribió' : 'Juan escribió'}:\n${text}` });
+  const g = require('../lib/closer-guard.js'), brain = require('../lib/closer-brain.js');
+  let stopped = false;
+  if (who === 'client') {
+    const s = await g.getSeq(lead.id).catch(() => null);
+    if (s && !s.stopped) { await g.stopSeq(lead.id, `respondió por ${label}`); stopped = true; }
+    await g.cancelPending(lead.id, `respondió por ${label}`).catch(() => {});
+    await g.recordOutcome(lead.id, 'reply', lead.name).catch(() => {});
+    if (lead.status === 'new') await supabase.from('leads').update({ status: 'contacted' }).eq('id', lead.id);
+  }
+  const memory = await brain.updateMemory(lead, { type: 'pasted', channel, text: (who === 'client' ? 'CLIENT: ' : 'JUAN: ') + text }).catch(() => null);
+  let draft = null;
+  if (who === 'client' && b.draft !== false) {
+    const d = await brain.writeMessage({ lead, purpose: 'reply', channel: channel === 'instagram' ? 'instagram' : 'whatsapp' }).catch(() => null);
+    if (d && !d.error && !d.skip) draft = { body: d.body, why: d.why, lint: d.lint };
+  }
+  return res.status(200).json({ ok: true, stopped, memory: !!memory, draft });
+}
 
 // Captura de pantalla → prospecto (lib/prospect.js). Nunca envía nada.
 async function postPittaProspect(req, res) {
@@ -1746,6 +1780,19 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET'  && action === 'pitta-power') return await getPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-power') return await postPittaPower(req, res);
     if (req.method === 'POST' && action === 'pitta-followup') return await postPittaFollowup(req, res);
+    if (action === 'pitta-style') {
+      const st = require('../lib/style.js'), b = req.body || {};
+      if (req.method === 'GET') return res.status(200).json(await st.get());
+      if (req.method === 'POST' && b.refresh) return res.status(200).json(await st.refresh());
+      if (req.method === 'POST' && b.id && ['approve', 'reject', 'remove'].includes(b.what)) return res.status(200).json(await st.decide(String(b.id).replace(/[^a-zA-Z0-9]/g, '').slice(0, 40), b.what));
+      return res.status(400).json({ error: 'refresh o id+what' });
+    }
+    if (req.method === 'POST' && action === 'pitta-paste') return await postPittaPaste(req, res);
+    if (req.method === 'GET'  && action === 'pitta-morning') return res.status(200).json(await require('../lib/morning.js').build());
+    if (req.method === 'POST' && action === 'pitta-morning') {
+      if ((req.body || {}).send) return res.status(200).json(await require('../lib/morning.js').sendNow());
+      return res.status(400).json({ error: 'send' });
+    }
     if (req.method === 'POST' && action === 'pitta-prospect') return await postPittaProspect(req, res);
     if (req.method === 'POST' && action === 'send-email') return await postSendEmail(req, res);
     // Automatizaciones: un solo lugar con interruptores (cada cron/acción lee su clave antes de actuar).

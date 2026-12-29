@@ -4,9 +4,9 @@ import { PlanetAvatar } from './PlanetAvatar'
  * Resuelve: que Juan sepa en orden qué hacer hoy y lo haga en 1 click, y que ningún cliente quede olvidado.
  * Todo sale de datos reales (leads, agenda). Prioridad por reglas, sin gastar IA.
  */
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useStore } from '../store/useStore'
-import { FORGET_LIMIT, askPitta, balance, cur, daysSince, daysUntil, flag, health, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
+import { FORGET_LIMIT, api, askPitta, toast, balance, cur, daysSince, daysUntil, flag, health, money, openClient, STAGE_COLOR, STAGE_ES, toggleTask, updateLead, useP, type Lead } from './data'
 
 type Item = { id: string; l: Lead; score: number; why: string; kind: 'reply' | 'followup' | 'proposal' | 'collect' | 'due' }
 
@@ -53,6 +53,7 @@ export function TodayView() {
         <section>
           <div className="pz-cap">{es ? 'Lo primero' : 'First'}</div>
           {top ? <FocusItem x={top} es={es} big /> : <div className="pz-empty">{es ? 'Ningún cliente te espera. Buen momento para prospectar.' : 'No one is waiting on you.'}</div>}
+          <CloserMorning es={es} />
           <div className="pz-cap" style={{ marginTop: 22 }}>{es ? 'Agenda de hoy' : "Today's agenda"}</div>
           {gToday.map((e) => <a key={e.id} className="pz-titem" href={e.meet || e.link} target="_blank" rel="noopener"><span className="pz-when">{e.time || (es ? 'Todo el día' : 'All day')}</span><span className="pz-grow"><b>{e.title}</b><small>{e.meet ? 'Google Meet' : 'Google Calendar'}</small></span></a>)}
           {!today.length && !gToday.length && <div className="pz-empty">{es ? 'Sin reuniones hoy.' : 'No meetings today.'}{tomorrow.length ? (es ? ` Mañana: ${tomorrow.length}.` : ` Tomorrow: ${tomorrow.length}.`) : ''}</div>}
@@ -83,6 +84,28 @@ export function TodayView() {
         </section>
       </div>
     </div>
+  )
+}
+
+/** Del closer: respuestas que esperan, borradores por aprobar, próximos pasos acordados y follow ups de hoy. */
+type MItem = { kind: string; lead_id: string; name: string; text: string; why: string }
+const MICON: Record<string, string> = { reply: '💬', approve: '✍️', next: '🎯', followup: '📨' }
+function CloserMorning({ es }: { es: boolean }) {
+  const [items, setItems] = useState<MItem[] | null>(null)
+  const leads = useP((s) => s.leads)
+  useEffect(() => { api({ action: 'pitta-morning' }).then((r) => setItems((r.items || []).filter((x: MItem) => MICON[x.kind]))).catch(() => setItems([])) }, [leads.length])
+  if (!items || !items.length) return null
+  const send = () => api({ action: 'pitta-morning' }, 'POST', { send: true }).then(() => toast(es ? 'Resumen enviado a Telegram' : 'Sent to Telegram')).catch(() => toast(es ? 'No se pudo enviar' : 'Could not send', 'err'))
+  return (
+    <>
+      <div className="pz-cap pz-capline" style={{ marginTop: 22 }}><span>{es ? 'Del closer' : 'From the closer'} · {items.length}</span><button className="pz-act ghost" onClick={send}>{es ? 'A Telegram' : 'To Telegram'}</button></div>
+      {items.slice(0, 8).map((x, i) => (
+        <button key={i} className="pz-titem" onClick={() => (x.kind === 'approve' ? useP.setState({ view: 'auto' }) : openClient(x.lead_id))}>
+          <span className="pz-when">{MICON[x.kind]}</span>
+          <span className="pz-grow"><b>{x.text}</b><small>{x.why}</small></span>
+        </button>
+      ))}
+    </>
   )
 }
 
