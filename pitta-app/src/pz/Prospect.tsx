@@ -6,10 +6,10 @@ async function shrink(file: File): Promise<string> {
   const url = URL.createObjectURL(file)
   try {
     const img = await new Promise<HTMLImageElement>((ok, bad) => { const i = new Image(); i.onload = () => ok(i); i.onerror = bad; i.src = url })
-    const k = Math.min(1, 1600 / Math.max(img.width, img.height))
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height))
     const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k)
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
-    return c.toDataURL('image/jpeg', 0.85)
+    return c.toDataURL('image/jpeg', 0.8)
   } finally { URL.revokeObjectURL(url) }
 }
 
@@ -23,23 +23,23 @@ type Result = {
 
 /** Captura → prospecto: lee la imagen, busca un correo público, crea el lead y deja el primer mensaje listo para aprobar. */
 export function ProspectShot({ done }: { done: () => void }) {
-  const [shot, setShot] = useState<string | null>(null)
+  const [shots, setShots] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
   const [r, setR] = useState<Result | null>(null)
   const [body, setBody] = useState('')
   const pick = useRef<HTMLInputElement>(null)
 
-  const take = async (f?: File | null) => { if (!f || !f.type.startsWith('image/')) return; setR(null); setShot(await shrink(f)) }
+  const take = async (fs?: FileList | File[] | null) => { const list = [...(fs || [])].filter((f) => f.type.startsWith('image/')); if (!list.length) return; setR(null); const add = await Promise.all(list.map(shrink)); setShots((s) => s.concat(add).slice(0, 3)) }
   useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => { const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/')); if (f) take(f) }
+    const onPaste = (e: ClipboardEvent) => { take(e.clipboardData?.files || null) }
     window.addEventListener('paste', onPaste); return () => window.removeEventListener('paste', onPaste)
   }, [])
 
   const read = async () => {
-    if (!shot || busy) return
+    if (!shots.length || busy) return
     setBusy(true)
     try {
-      const out: Result = await api({ action: 'pitta-prospect' }, 'POST', { image: shot, mediaType: 'image/jpeg' })
+      const out: Result = await api({ action: 'pitta-prospect' }, 'POST', { images: shots, mediaType: 'image/jpeg' })
       setR(out); setBody(out.draft?.body || '')
       if (out.ok) loadAll()
     } catch (e) { setR({ ok: false, error: String((e as Error).message || e) }) }
@@ -60,12 +60,15 @@ export function ProspectShot({ done }: { done: () => void }) {
       <div className="pz-sheet center pz-shot" onClick={(e) => e.stopPropagation()}>
         <h3 className="serif">Prospecto desde una captura</h3>
         {!r?.ok && (
-          <button type="button" className={`pz-drop ${shot ? 'has' : ''}`} onClick={() => pick.current?.click()}
-            onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files[0]) }}>
-            {shot ? <img src={shot} alt="" /> : <span>Arrastra, pega (⌘V) o elige una captura de Instagram, Google Maps o una web</span>}
-          </button>
+          <>
+            {!!shots.length && <div className="pz-shots">{shots.map((s, i) => <div key={i} className="pz-thumb"><img src={s} alt="" /><button type="button" aria-label="Quitar" onClick={() => setShots(shots.filter((_, j) => j !== i))}>×</button></div>)}</div>}
+            {shots.length < 3 && <button type="button" className="pz-drop" onClick={() => pick.current?.click()}
+              onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); take(e.dataTransfer.files) }}>
+              <span>{shots.length ? `Agrega otra captura del mismo negocio (${shots.length}/3), por ejemplo su contacto o su web` : 'Arrastra, pega (⌘V) o elige hasta 3 capturas del mismo negocio: perfil, contacto, web'}</span>
+            </button>}
+          </>
         )}
-        <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => take(e.target.files?.[0])} />
+        <input ref={pick} type="file" accept="image/*" multiple hidden onChange={(e) => { take(e.target.files); e.target.value = '' }} />
         {r && !r.ok && <p className="pink">{r.error}</p>}
         {r?.ok && r.lead && (
           <div className="pz-shot-out">
@@ -87,7 +90,7 @@ export function ProspectShot({ done }: { done: () => void }) {
         )}
         <div className="pz-inline">
           <button type="button" className="pz-btn" onClick={() => (r?.pendingId ? decide(false) : done())}>{r?.pendingId ? 'Descartar borrador' : 'Cerrar'}</button>
-          {!r?.ok && <button type="button" className="pz-btn gold" disabled={!shot || busy} onClick={read}>{busy ? 'Leyendo…' : 'Leer captura'}</button>}
+          {!r?.ok && <button type="button" className="pz-btn gold" disabled={!shots.length || busy} onClick={read}>{busy ? 'Leyendo…' : shots.length > 1 ? `Leer ${shots.length} capturas` : 'Leer captura'}</button>}
           {r?.ok && r.pendingId && <button type="button" className="pz-btn gold" onClick={() => decide(true)}>Aprobar y enviar</button>}
           {r?.ok && !r.pendingId && body && <button type="button" className="pz-btn gold" onClick={copy}>Copiar mensaje</button>}
         </div>

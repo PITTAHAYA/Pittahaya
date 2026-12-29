@@ -1630,9 +1630,9 @@ async function postPittaPaste(req, res) {
 // Captura de pantalla → prospecto (lib/prospect.js). Nunca envía nada.
 async function postPittaProspect(req, res) {
   const b = req.body || {};
-  const image = String(b.image || '').replace(/^data:[^,]+,/, '');
-  if (!image || image.length > 3_500_000 || !/^[A-Za-z0-9+/=]+$/.test(image)) return res.status(400).json({ error: 'Imagen no válida (máx. ~2.5 MB)' });
-  const r = await require('../lib/prospect.js').fromScreenshot({ image, mediaType: String(b.mediaType || 'image/jpeg') });
+  const images = (Array.isArray(b.images) ? b.images : [b.image]).slice(0, 3).map((x) => String(x || '').replace(/^data:[^,]+,/, ''));
+  if (!images.length || images.some((x) => !x || !/^[A-Za-z0-9+/=]+$/.test(x)) || images.join('').length > 4_000_000) return res.status(400).json({ error: 'Imágenes no válidas (hasta 3, máx. ~3 MB en total)' });
+  const r = await require('../lib/prospect.js').fromScreenshot({ images, mediaType: String(b.mediaType || 'image/jpeg') });
   const msg = { ai_off: 'PITTA está dormida: enciéndela para leer capturas.', no_key: 'Falta LLM_API_KEY en Vercel.', no_es_negocio: 'No veo un negocio en esa captura.', formato: 'Formato no válido (usa PNG o JPG).' };
   if (r.error) return res.status(r.error === 'no_es_negocio' ? 200 : 400).json({ ok: false, error: msg[r.error] || ('No pude leerla: ' + r.error), read: r.read || null });
   return res.status(200).json(r);
