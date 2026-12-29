@@ -14,7 +14,7 @@ async function shrink(file: File): Promise<string> {
 }
 
 type Result = {
-  ok: boolean; error?: string; created?: boolean; channel?: 'email' | 'instagram'; pendingId?: string | null
+  ok: boolean; error?: string; created?: boolean; instagram_dm?: string; channel?: 'email' | 'instagram'; pendingId?: string | null
   lead?: { id: string; name: string; company: string; email: string }
   read?: { business_name: string; person_name: string; industry: string; city: string; instagram: string; website: string; phone: string; observation: string; web_presence?: string; link_page_service?: string; gaps?: string[]; cost_of_staying_same?: string; pitch_angle?: string }
   email?: { email: string; source?: string; tried?: string[] }
@@ -22,6 +22,22 @@ type Result = {
 }
 
 /** Captura → prospecto: lee la imagen, busca un correo público, crea el lead y deja el primer mensaje listo para aprobar. */
+/** DM para Instagram: Meta no deja mandar mensajes en frío por API, así que se copia y se abre el chat. */
+export function IgDM({ text, handle }: { text: string; handle?: string }) {
+  const [t, setT] = useState(text)
+  const h = String(handle || '').replace(/^@/, '').replace(/[^\w.]/g, '')
+  return (
+    <div className="pz-igdm">
+      <div className="pz-cap">DM para Instagram · cópialo y mándalo tú</div>
+      <textarea value={t} onChange={(e) => setT(e.target.value)} rows={4} />
+      <div className="pz-inline">
+        <button type="button" className="pz-btn" onClick={() => navigator.clipboard.writeText(t).then(() => toast('DM copiado'))}>Copiar DM</button>
+        {h && <a className="pz-btn gold" href={`https://ig.me/m/${h}`} target="_blank" rel="noopener" onClick={() => navigator.clipboard.writeText(t).catch(() => {})}>Copiar y abrir chat de @{h}</a>}
+      </div>
+    </div>
+  )
+}
+
 export function ProspectShot({ done }: { done: () => void }) {
   const [shots, setShots] = useState<string[]>([])
   const [busy, setBusy] = useState(false)
@@ -93,6 +109,7 @@ export function ProspectShot({ done }: { done: () => void }) {
                 {r.draft.lint && !r.draft.lint.ok && <small className="pink">Revisa: {r.draft.lint.issues.join(' · ')}</small>}
               </>
             ) : r.draft?.skip ? <p className="pz-dim">PITTA no propuso mensaje: {r.draft.skip_reason}</p> : null}
+            {r.channel === 'email' && r.instagram_dm && <IgDM text={r.instagram_dm} handle={r.read?.instagram} />}
           </div>
         )}
         <div className="pz-inline">

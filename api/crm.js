@@ -1798,6 +1798,18 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'refresh o id+what' });
     }
     if (req.method === 'POST' && action === 'pitta-paste') return await postPittaPaste(req, res);
+    if (req.method === 'POST' && action === 'pitta-dm') {
+      const b = req.body || {};
+      if (!isUuid(b.id)) return res.status(400).json({ error: 'id' });
+      const { data: lead } = await supabase.from('leads').select('id,name,email,company,status,message,created_at,source_page,country,service,deal_value,social').eq('id', b.id).maybeSingle();
+      if (!lead) return res.status(404).json({ error: 'Cliente no encontrado' });
+      const channel = b.channel === 'whatsapp' ? 'whatsapp' : 'instagram';
+      const contacted = !['new'].includes(lead.status) || !/screenshot/.test(lead.source_page || '');
+      const d = await require('../lib/closer-brain.js').writeMessage({ lead, purpose: contacted ? 'nudge' : 'cold', channel, reasons: [String(b.why || '').slice(0, 300)].filter(Boolean) }).catch(() => null);
+      if (!d) return res.status(200).json({ ok: false, error: 'PITTA está dormida o falta la clave de Claude.' });
+      if (d.error) return res.status(200).json({ ok: false, error: 'No pude escribirlo: ' + d.error });
+      return res.status(200).json({ ok: true, body: d.skip ? '' : d.body, skip: d.skip, skip_reason: d.skip_reason, why: d.why });
+    }
     if (req.method === 'GET'  && action === 'pitta-morning') return res.status(200).json(await require('../lib/morning.js').build());
     if (req.method === 'POST' && action === 'pitta-morning') {
       if ((req.body || {}).send) return res.status(200).json(await require('../lib/morning.js').sendNow());

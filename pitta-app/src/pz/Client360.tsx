@@ -9,6 +9,7 @@ const CHIP: Record<string, string> = { new: 'lead', contacted: 'qualified', qual
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { localZoneName, wallIn } from './time'
+import { IgDM } from './Prospect'
 import { loadAll, addNote, addTask, api, balance, cur, daysSince, daysUntil, fail, flag, health, initials, logPayment, money, openClient, closeClient, scheduleMeeting, sendEmail, setStage, STAGE_ES, STAGES, toast, toggleTask, updateLead, useP, type Detail, type Lead } from './data'
 
 type Tab = 'sum' | 'conv' | 'proj' | 'money' | 'files' | 'notes' | 'time'
@@ -32,7 +33,7 @@ export function Client360() {
 
 function Body({ l, d }: { l: Lead; d: Detail | null }) {
   const [tab, setTab] = useState<Tab>('sum')
-  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv' | 'paste'>(null)
+  const [modal, setModal] = useState<null | 'meet' | 'mail' | 'pay' | 'edit' | 'inv' | 'paste' | 'dm'>(null)
   useEffect(() => { setTab('sum'); setModal(null) }, [l.id])
   const compose = useP((s) => s.compose)
   useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : compose.intent === 'inv' ? 'inv' : 'mail'); if (compose.intent === 'meet' || compose.intent === 'inv') useP.setState({ compose: null }) } }, [compose, l.id])
@@ -114,7 +115,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
       {/* ¿Qué nos hemos dicho? Correos enviados + llamadas/WhatsApp registrados. */}
       {tab === 'conv' && (
         <section className="pz-block">
-          <div className="pz-inline">{l.email && <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>}{wa && <a className="pz-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}<button className="pz-btn" onClick={() => setModal('paste')}>Pegar WhatsApp / Instagram</button></div>
+          <div className="pz-inline">{l.email && <button className="pz-btn gold" onClick={() => setModal('mail')}>✦ Escribir correo</button>}{wa && <a className="pz-btn" href={`https://wa.me/${wa}`} target="_blank" rel="noopener">WhatsApp</a>}<button className="pz-btn" onClick={() => setModal('dm')}>✦ DM de Instagram</button><button className="pz-btn" onClick={() => setModal('paste')}>Pegar WhatsApp / Instagram</button></div>
           {!conv.length && <p className="pz-dim">Aún no hay conversaciones. Los correos que envíes desde aquí y sus respuestas en Gmail se guardan solos; lo de WhatsApp o Instagram pégalo con el botón.</p>}
           {conv.map((n) => { const mail = /^✉️/.test(n.content); const [head, ...rest] = n.content.split('\n\n'); return <details key={n.id} className="pz-mail"><summary><b>{mail ? (/Asunto: (.*)/.exec(head) || [])[1] || 'Correo' : n.content.slice(0, 60)}</b><small>{new Date(n.created_at).toLocaleDateString('es', { day: 'numeric', month: 'short' })} · {mail ? (/NO enviado/.test(head) ? 'no enviado' : 'correo enviado') : 'llamada / mensaje'}</small></summary><p>{mail ? rest.join('\n\n') : n.content}</p></details> })}
         </section>
@@ -162,6 +163,7 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
             {modal === 'meet' && <MeetForm l={l} done={() => setModal(null)} />}
             {modal === 'mail' && <MailForm l={l} done={() => setModal(null)} />}
             {modal === 'paste' && <PasteForm l={l} done={() => setModal(null)} />}
+            {modal === 'dm' && <DmForm l={l} done={() => setModal(null)} />}
             {modal === 'pay' && <PayForm l={l} done={() => setModal(null)} />}
             {modal === 'inv' && <InvoiceForm l={l} done={() => setModal(null)} />}
             {modal === 'edit' && <EditForm l={l} done={() => setModal(null)} />}
@@ -259,6 +261,20 @@ function MeetForm({ l, done }: { l: Lead; done: () => void }) {
       <p className="pz-dim">Hora de {localZoneName()} (tu hora). Aparecerá en tu mundo y en tu Google Calendar.</p>
       <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cancelar</button><button className="pz-btn gold">Agendar</button></div>
     </form>
+  )
+}
+
+/** PITTA escribe un DM corto para Instagram con lo que sabe del cliente; Juan lo copia y lo manda. */
+function DmForm({ l, done }: { l: Lead; done: () => void }) {
+  const [r, setR] = useState<{ ok: boolean; body?: string; error?: string; skip_reason?: string } | null>(null)
+  useEffect(() => { api({ action: 'pitta-dm' }, 'POST', { id: l.id, channel: 'instagram' }).then(setR).catch((e) => setR({ ok: false, error: String(e.message || e) })) }, [l.id])
+  const handle = (/instagram:\s*@?([\w.]+)/i.exec(String((l as any).social || '')) || [])[1]
+  return (
+    <div>
+      <h3 className="serif">DM para {l.name.split(' ')[0]}</h3>
+      {!r ? <p className="pz-dim">PITTA está escribiendo…</p> : !r.ok ? <p className="pink">{r.error}</p> : r.body ? <IgDM text={r.body} handle={handle} /> : <p className="pz-dim">PITTA no propone mensaje ahora: {r.skip_reason}</p>}
+      <div className="pz-inline"><button type="button" className="pz-btn" onClick={done}>Cerrar</button></div>
+    </div>
   )
 }
 
