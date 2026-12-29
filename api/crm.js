@@ -1634,6 +1634,8 @@ async function postPittaProspect(req, res) {
   if (!images.length || images.some((x) => !x || !/^[A-Za-z0-9+/=]+$/.test(x)) || images.join('').length > 4_000_000) return res.status(400).json({ error: 'Imágenes no válidas (hasta 3, máx. ~3 MB en total)' });
   const r = await require('../lib/prospect.js').fromScreenshot({ images, mediaType: String(b.mediaType || 'image/jpeg') });
   const msg = { ai_off: 'PITTA está dormida: enciéndela para leer capturas.', no_key: 'Falta LLM_API_KEY en Vercel.', no_es_negocio: 'No veo un negocio en esa captura.', formato: 'Formato no válido (usa PNG o JPG).' };
+  if (/^llm_401/.test(r.error || '')) r.error = 'bad_key';
+  msg.bad_key = 'Anthropic rechazó la clave LLM_API_KEY de Vercel (inválida o revocada). Pon una clave nueva y vuelve a desplegar.';
   if (r.error) return res.status(r.error === 'no_es_negocio' ? 200 : 400).json({ ok: false, error: msg[r.error] || ('No pude leerla: ' + r.error), read: r.read || null });
   return res.status(200).json(r);
 }
