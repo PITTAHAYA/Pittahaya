@@ -1,4 +1,4 @@
-import { LIVE, liveLeads } from '../live/bridge'
+import { liveLeads } from '../live/bridge'
 import { hydrateClient, openLiveFile, uploadLiveFiles } from '../live/hydrate'
 import { gsap } from 'gsap'
 import { Flip } from 'gsap/Flip'
@@ -24,7 +24,6 @@ import { useStore, type PanelTab } from '../store/useStore'
 import { KIND_COLOR } from '../three/Moons'
 import { Avatar } from './Avatar'
 import { CountUp } from './CountUp'
-import { useTypewriter } from './useTypewriter'
 
 gsap.registerPlugin(Flip)
 
@@ -127,7 +126,7 @@ function PanelBody({ client: c }: { client: Client }) {
     }
   }, [])
 
-  useEffect(() => { if (LIVE) hydrateClient(c.id) }, [c.id])
+  useEffect(() => { hydrateClient(c.id) }, [c.id])
   const stageIdx = STAGE_ORDER.indexOf(c.stage)
 
   return (
@@ -253,45 +252,6 @@ function HealthAlert({ c }: { c: Client }) {
   )
 }
 
-function Insight({ c }: { c: Client }) {
-  const set = useStore((s) => s.set)
-  const [dismissed, setDismissed] = useState(false)
-  const t = useT()
-  const lang = useLang()
-  const insight = cx.insight(c, lang)
-  const reel = useStore((s) => s.demoMode === 'reel')
-  const { shown, done } = useTypewriter(insight.text, reel ? { cps: 90, delay: 450, run: `${c.id}-${lang}` } : { cps: 48, delay: 1500, run: `${c.id}-${lang}` })
-  if (dismissed) return null
-  return (
-    <div className="insight">
-      <div className="insight-glow" />
-      <div className="insight-head">
-        <span className="spark">✦</span> {t.aiInsight}
-      </div>
-      <p className="insight-text">
-        {shown}
-        {!done && <span className="caret" />}
-      </p>
-      <motion.div className="insight-actions" initial={{ opacity: 0, y: 6 }} animate={{ opacity: done ? 1 : 0, y: done ? 0 : 6 }}>
-        <button
-          className="btn-primary"
-          data-magnetic
-          data-autopilot="draft"
-          onClick={() => {
-            play('click')
-            const st = useStore.getState()
-            set({ panelTab: 'emails', composeFor: c.id, composeRun: st.composeRun + 1 })
-          }}
-        >
-          <span className="spark">✦</span> {insight.cta}
-        </button>
-        <button className="btn-ghost" data-magnetic onClick={() => setDismissed(true)}>
-          {t.notNow}
-        </button>
-      </motion.div>
-    </div>
-  )
-}
 
 
 /** Finanzas reales del cliente + lectura de PITTA (sin plantillas inventadas). */
@@ -362,7 +322,7 @@ function Overview({ c }: { c: Client }) {
   return (
     <div className="overview">
       <HealthAlert c={c} />
-      {LIVE ? <LiveFinance c={c} /> : <Insight c={c} />}
+      <LiveFinance c={c} />
       <div className="stat-grid">
         {stats.map(([k, v], i) => (
           <motion.div key={i} className="stat" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.9 + i * 0.06 }}>
@@ -507,9 +467,6 @@ function Composer({ c }: { c: Client }) {
   const showMode = useStore((s) => s.showAiMode)
   const t = useT()
   const appLang = useLang()
-  const autopilot = useStore((s) => s.autopilot)
-  const reel = useStore((s) => s.demoMode === 'reel')
-  const scripted = autopilot || reel
   const [lang, setLang] = useState<FLang>(appLang)
   const [tone, setTone] = useState<Tone>('warm')
   const [regen, setRegen] = useState(0)
@@ -520,29 +477,10 @@ function Composer({ c }: { c: Client }) {
   const [sent, setSent] = useState(false)
 
   useEffect(() => {
-    // the scripted demos keep their hand-written draft, typed at their own pace
     const ctrl = new AbortController()
     setText('')
     setDone(false)
     setEdit(null)
-    if (scripted) {
-      const d = cx.draft(c, appLang)
-      const full = `${appLang === 'es' ? 'Asunto' : 'Subject'}: ${d.subject}\n\n${d.body}`
-      const cps = reel ? 175 : 100
-      let i = 0
-      ;(async () => {
-        await wait(reel ? 300 : 600, ctrl.signal)
-        while (i < full.length) {
-          i = Math.min(full.length, i + Math.max(1, Math.round(cps / 60)))
-          setText(full.slice(0, i))
-          await wait(1000 / 60, ctrl.signal)
-        }
-        setMode('local')
-        setDone(true)
-      })().catch(() => undefined)
-      return () => ctrl.abort()
-    }
-    const s = useStore.getState()
     const ctx = buildContext(c, {
       project: cx.project(c, lang),
       activities: c.timeline.slice(0, 4).map((e) => { const ev = cx.event(c, e, lang); return `${ev.title} — ${ev.detail} (${e.daysAgo}d ago)` }),
@@ -554,10 +492,9 @@ function Composer({ c }: { c: Client }) {
         setDone(true)
       })
       .catch(() => undefined)
-    void s
     return () => ctrl.abort()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [run, regen, lang, tone, scripted])
+  }, [run, regen, lang, tone])
 
   const draft = edit ?? splitDraft(text)
   const words = wordCount(draft.body)
@@ -573,7 +510,7 @@ function Composer({ c }: { c: Client }) {
           </span>
         )}
       </div>
-      {!scripted && (
+      {(
         <div className="composer-opts">
           <div className="seg small" aria-label={t.langLabel}>
             {(['es', 'en'] as const).map((l) => (
@@ -591,7 +528,7 @@ function Composer({ c }: { c: Client }) {
           </div>
         </div>
       )}
-      {done && !scripted ? (
+      {done ? (
         <>
           <input className="composer-subject edit" value={draft.subject} aria-label={t.subject} onChange={(e) => setEdit({ ...draft, subject: e.target.value })} />
           <textarea className="composer-body edit" value={draft.body} onChange={(e) => setEdit({ ...draft, body: e.target.value })} data-testid="composer-body" />
@@ -618,8 +555,7 @@ function Composer({ c }: { c: Client }) {
             play('whooshSoft', { rate: 1.3 })
             play('chime', { volume: 0.2, rate: 1.4 })
             setTimeout(() => {
-              const pristine = scripted
-              addEmail(c.id, { from: 'us', author: 'Juan Moscoso', subject: draft.subject, body: draft.body, daysAgo: 0, tpl: pristine ? cx.draftKind(c) : undefined })
+              addEmail(c.id, { from: 'us', author: 'Juan Moscoso', subject: draft.subject, body: draft.body, daysAgo: 0 })
               set({ composeFor: null })
               toast(t.sentToast(c.first), 'cyan')
               bus.emit('pulse', 0.8)
@@ -725,7 +661,6 @@ function Notes({ c }: { c: Client }) {
 const FILE_ICON: Record<string, string> = { pdf: 'PDF', fig: 'FIG', key: 'KEY', img: 'IMG', doc: 'DOC' }
 
 function Files({ c }: { c: Client }) {
-  const set = useStore((s) => s.set)
   const lang = useLang()
   const toast = useStore((s) => s.toast)
   const upload = async (fl: FileList | null) => {
@@ -735,7 +670,7 @@ function Files({ c }: { c: Client }) {
   }
   return (
     <div className="files">
-      {LIVE && (
+      {(
         <label className="file" data-magnetic style={{ cursor: 'pointer' }}>
           <input type="file" multiple hidden onChange={(e) => upload(e.target.files)} />
           <div className="file-thumb" style={{ ['--h' as string]: c.hue }}><span>＋</span></div>
@@ -743,7 +678,7 @@ function Files({ c }: { c: Client }) {
           <div className="file-meta mono">PDF · DOC · IMG · 20 MB</div>
         </label>
       )}
-      {LIVE && !c.files.length && <div className="dim" style={{ gridColumn: '1/-1', fontSize: 12 }}>{lang === 'es' ? 'Sin archivos todavía. Contratos, facturas y propuestas viven aquí, privados.' : 'No files yet.'}</div>}
+      {!c.files.length && <div className="dim" style={{ gridColumn: '1/-1', fontSize: 12 }}>{lang === 'es' ? 'Sin archivos todavía. Contratos, facturas y propuestas viven aquí, privados.' : 'No files yet.'}</div>}
       {c.files.map((f, i) => (
         <motion.button
           key={f.id}
@@ -754,8 +689,7 @@ function Files({ c }: { c: Client }) {
           transition={{ delay: i * 0.06 }}
           onClick={() => {
             play('click')
-            if (LIVE) openLiveFile(c.id, f.id)
-            else set({ filePreview: { clientId: c.id, fileId: f.id } })
+            openLiveFile(c.id, f.id)
           }}
         >
           <div className="file-thumb" style={{ ['--h' as string]: c.hue + i * 25 }}>

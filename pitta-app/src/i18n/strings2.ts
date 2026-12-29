@@ -56,7 +56,7 @@ const enX = {
   createdToast: (n: string) => `${n} joined the galaxy`,
   deletedToast: (n: string) => `${n} deleted`,
   confirmDelete: (n: string) => `Delete ${n}?`,
-  confirmDeleteSub: 'Their planet, history, tasks and emails will be removed. You can restore everything with Reset demo (Shift+R).',
+  confirmDeleteSub: 'This deletes the lead from your CRM with its notes and tasks. It cannot be undone.',
   // tasks & activity
   tabTasks: 'Tasks',
   newTask: 'New task…',
@@ -83,7 +83,6 @@ const enX = {
   // help & misc
   help: 'Keyboard shortcuts',
   helpSub: 'Shortcuts never fire while you are typing in a field.',
-  resetDone: 'Demo restored to its initial state',
   exportCsv: 'Export CSV',
   csvToast: (n: number) => `${n} clients exported`,
   somethingWrong: 'This view hit a problem.',
@@ -149,7 +148,7 @@ const esX: XStrings = {
   createdToast: (n) => `${n} se unió a la galaxia`,
   deletedToast: (n) => `${n} eliminado`,
   confirmDelete: (n) => `¿Eliminar a ${n}?`,
-  confirmDeleteSub: 'Se borrarán su planeta, historial, tareas y correos. Puedes restaurar todo con Reset demo (Shift+R).',
+  confirmDeleteSub: 'Se borra el lead de tu CRM con sus notas y tareas. No se puede deshacer.',
   tabTasks: 'Tareas',
   newTask: 'Nueva tarea…',
   addTask: 'Agregar',
@@ -173,7 +172,6 @@ const esX: XStrings = {
   subject: 'Asunto',
   help: 'Atajos de teclado',
   helpSub: 'Los atajos nunca se disparan mientras escribes en un campo.',
-  resetDone: 'Demo restaurada a su estado inicial',
   exportCsv: 'Exportar CSV',
   csvToast: (n) => `${n} clientes exportados`,
   somethingWrong: 'Esta vista tuvo un problema.',

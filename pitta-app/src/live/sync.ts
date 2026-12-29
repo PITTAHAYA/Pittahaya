@@ -1,10 +1,10 @@
 /**
  * Observa el store de PITTA y guarda en el CRM real cada cambio hecho en el universo.
- * Solo activo en modo LIVE. Los errores se avisan con un toast y no rompen la escena.
+ * Los errores se avisan con un toast y no rompen la escena.
  */
 import type { Client } from '../data/types'
 import { useStore } from '../store/useStore'
-import { computeTotals, crm, liveLeads, LIVE, stageToCrm } from './bridge'
+import { computeTotals, crm, liveLeads, stageToCrm } from './bridge'
 import { loadFiscal } from './fiscal'
 
 const FROM_SERVER = /^(rn|rt|re|rf|nf|tm|tn|te|tc)-/
@@ -13,7 +13,6 @@ const fail = (e: unknown) => useStore.getState().toast('⚠ ' + (String((e as Er
 const ok = (t: string) => useStore.getState().toast(t, 'gold')
 
 export function startSync() {
-  if (!LIVE) return
   let prev = new Map(useStore.getState().clients.map((c) => [c.id, c]))
   useStore.subscribe((s) => {
     if (s.clients === undefined) return
@@ -43,7 +42,7 @@ export function startSync() {
       for (const t of c.tasks) { const o = p.tasks.find((x) => x.id === t.id); if (o && o.done !== t.done && /^rt-/.test(t.id)) crm({ action: 'task', id: t.id.slice(3) }, 'PATCH', { completed: t.done }).catch(fail) }
       if (c.emails.length > p.emails.length) {
         const m = c.emails[c.emails.length - 1]
-        if (m.from === 'us' && !FROM_SERVER.test(m.id)) crm({ action: 'send-email' }, 'POST', { id, subject: m.subject, body: m.body }).then((r) => ok(r.sent ? '✉ Enviado a ' + c.first : '✉ Guardado')).catch(fail)
+        if (m.from === 'us' && !FROM_SERVER.test(m.id)) crm({ action: 'send-email' }, 'POST', { id, subject: m.subject, body: m.body }).then((r) => (r.sent ? ok('✉ Enviado a ' + c.first + ' desde tu Gmail') : fail('No se envió a ' + c.first + ': ' + (r.error || 'revisa Gmail')))).catch(fail)
       }
     }
     prev = next
@@ -61,4 +60,4 @@ async function createRemote(c: Client) {
 }
 
 /** Borrar en el CRM solo cuando Juan confirma "Eliminar" en el panel. */
-export function deleteRemote(id: string) { if (LIVE && UUID.test(id)) crm({ action: 'lead', id }, 'DELETE').then(() => ok('Eliminado del CRM')).catch(fail) }
+export function deleteRemote(id: string) { if (UUID.test(id)) crm({ action: 'lead', id }, 'DELETE').then(() => ok('Eliminado del CRM')).catch(fail) }

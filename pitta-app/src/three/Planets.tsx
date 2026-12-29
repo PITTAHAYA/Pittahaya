@@ -7,7 +7,6 @@ import {
   DynamicDrawUsage,
   InstancedBufferAttribute,
   InstancedMesh,
-  Matrix4,
   Object3D,
   PerspectiveCamera,
   PlaneGeometry,
@@ -18,7 +17,6 @@ import {
   TextureLoader,
   Vector3,
 } from 'three'
-import { stageAt, stageProgressAt, valueAt } from '../data/clients'
 import type { Stage } from '../data/types'
 import { play } from '../lib/audio'
 import { RING_R } from '../lib/director'
@@ -261,7 +259,6 @@ export function Planets() {
     const t = time.elapsed
     const s = useStore.getState()
     const clients = s.clients
-    const tm = s.timeMonth
     const sel = s.selectedId
     const n = clients.length
     const riskMode = s.highlightRisk ? 1 : 0
@@ -274,7 +271,7 @@ export function Planets() {
     // so worlds on the same orbit can never collide.
     const groups: Record<string, number[]> = {}
     for (let i = 0; i < n; i++) {
-      const st = tm !== null ? stageAt(clients[i], tm) : clients[i].stage
+      const st = clients[i].stage
       slotStage[i] = st ?? ''
       if (st && st !== 'lost') (groups[st] ??= []).push(i)
     }
@@ -287,17 +284,10 @@ export function Planets() {
 
     for (let i = 0; i < n; i++) {
       const c = clients[i]
-      let stage: Stage | null = c.stage
-      let from: Stage = c.stage
-      let blend = 1
-      let value = c.value
-      if (tm !== null) {
-        const sp = stageProgressAt(c, tm)
-        stage = sp.stage
-        from = sp.from
-        blend = sp.blend
-        value = valueAt(c, tm)
-      }
+      const stage: Stage | null = c.stage
+      const from: Stage = c.stage
+      const blend = 1
+      const value = c.value
       const targetR = stage ? ringFor(from) + (ringFor(stage === 'lost' ? from : stage) - ringFor(from)) * ease(blend) : RING_R.lead + 8
       if (sim.ringR[i] < 0) {
         sim.ringR[i] = targetR
@@ -313,9 +303,8 @@ export function Planets() {
       }
 
       // smooth health transitions (time controls, follow-ups) instead of popping
-      const live = tm === null ? 1 : 0
-      sim.cool[i] = damp(sim.cool[i], hCool[i] * live, 1.6, dt)
-      sim.riskV[i] = damp(sim.riskV[i], hRisk[i] * live, 1.6, dt)
+      sim.cool[i] = damp(sim.cool[i], hCool[i], 1.6, dt)
+      sim.riskV[i] = damp(sim.riskV[i], hRisk[i], 1.6, dt)
       sim.glow[i] = damp(sim.glow[i], hGlow[i], 2, dt)
       sim.warm[i] = Math.max(0, sim.warm[i] - dt * 0.55)
       const cold = sim.cool[i]
@@ -412,7 +401,7 @@ export function Planets() {
     const a = actor()
     let best = -1
     let bestD = Infinity
-    const pickable = fx.boot > 0.9 && fx.world < 0.5 && fx.focus < 0.5 && !s.paletteOpen && !s.endCard
+    const pickable = fx.boot > 0.9 && fx.world < 0.5 && fx.focus < 0.5 && !s.paletteOpen
     if (sim.drag >= 0) best = sim.drag
     else if (pickable)
       for (let i = 0; i < n; i++) {
@@ -444,4 +433,3 @@ export function Planets() {
   )
 }
 
-export const _unused = Matrix4

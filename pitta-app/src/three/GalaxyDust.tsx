@@ -21,7 +21,6 @@ export function GalaxyDust() {
     const col = new Float32Array(COUNT * 3)
     const rnd = new Float32Array(COUNT * 4)
     const c = new Color()
-    const gold = new Color('#FFC56B')
     const magenta = new Color('#FF2E7E')
     const pink = new Color('#FF4FA3')
     const cyan = new Color('#3DF5FF')

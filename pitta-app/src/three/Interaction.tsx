@@ -39,7 +39,7 @@ export function Interaction() {
 
     const onDown = (e: PointerEvent) => {
       const s = getState()
-      if (s.booting || s.autopilot) return
+      if (s.booting) return
       el.setPointerCapture(e.pointerId)
       down = { x: e.clientX, y: e.clientY, moved: false }
       lastX = e.clientX
@@ -97,7 +97,7 @@ export function Interaction() {
     }
     const onDbl = () => {
       const s = getState()
-      if (s.booting || s.autopilot) return
+      if (s.booting) return
       if (s.view === 'galaxy' && sim.hover >= 0) selectClient(s.clients[sim.hover].id)
       else if (s.view === 'pipeline' && sim.hover >= 0) {
         setView('galaxy')
@@ -140,7 +140,7 @@ export function Interaction() {
       fx.lens.x = sc.x / sim.width
       fx.lens.y = 1 - sc.y / sim.height
       fx.lens.strength = damp(fx.lens.strength, 1, 6, dt)
-    } else if (!getState().autopilot || i < 0) {
+    } else {
       if (i < 0) fx.lens.strength = damp(fx.lens.strength, 0, 6, dt)
     }
     if (i >= 0 || fx.ringGlow.some((g) => g > 0.001))

@@ -1,11 +1,9 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { ActivityKind, Client, EmailMessage, Stage, Task } from '../data/types'
-import { generateClients, HQ, NOW_MONTH, slugify, USER } from '../data/clients'
-import { clock } from '../lib/clock'
+import { HQ, NOW_MONTH, slugify, USER } from '../data/clients'
 import { NO_FILTERS, type Filters } from '../lib/filters'
-import { removeSimIndex, resetSim, sim } from '../lib/sim'
-import { LIVE } from '../live/bridge'
+import { removeSimIndex, sim } from '../lib/sim'
 import { deleteRemote } from '../live/sync'
 
 export type View = 'galaxy' | 'pipeline' | 'world' | 'focus'
@@ -36,10 +34,6 @@ interface State {
   // persisted CRM data
   clients: Client[]
   tasksDone: string[]
-  dataVersion: number
-  dataMonth: number
-  /** days the app clock has been moved forward (see lib/clock) */
-  simDays: number
   // UI
   view: View
   booting: boolean
@@ -47,32 +41,21 @@ interface State {
   selectedId: string | null
   panelTab: PanelTab
   hoverId: string | null
-  recording: boolean
-  slowmo: boolean
   muted: boolean
-  autopilot: boolean
-  /** which scripted run is playing: the full tour (D) or the 30-second reel (V) */
-  demoMode: 'tour' | 'reel' | null
   /** interface + CRM content language */
   lang: 'en' | 'es'
-  captions: boolean
   paletteOpen: boolean
-  timeMonth: number | null
-  endCard: boolean
   highlightRisk: boolean
   composeFor: string | null
   composeRun: number
   toasts: Toast[]
   assets: Record<string, boolean>
-  filePreview: { clientId: string; fileId: string } | null
   filters: Filters
   /** clients fading out before removal */
   pendingDelete: string[]
   modal: Modal
   /** show the small "AI mode" badge in the composer */
   showAiMode: boolean
-  /** bumps on every reset so components can drop local state */
-  resetRun: number
 
   set: (p: Partial<State>) => void
   moveStage: (id: string, stage: Stage) => void
@@ -85,16 +68,12 @@ interface State {
   logActivity: (id: string, kind: ActivityKind, note: string) => void
   addTask: (id: string, title: string, due: number) => void
   toggleTask: (id: string, taskId: string) => void
-  advanceDays: (n: number) => void
   setFilters: (f: Partial<Filters>) => void
-  resetDemo: () => void
   toast: (text: string, tone?: Toast['tone']) => void
 }
 
 /** Bump when the persisted shape changes: older saves are reset to the seed instead of breaking. */
-export const DATA_VERSION = 6
-/** Demo data is laid out around the current month; regenerate it when the month changes. */
-const DATA_MONTH = Math.floor(NOW_MONTH)
+export const DATA_VERSION = 7
 let toastId = 1
 let uidN = 0
 const uid = (p: string) => `${p}${Date.now().toString(36)}${(uidN++).toString(36)}`
@@ -119,38 +98,26 @@ function warmPlanet(clients: Client[], id: string) {
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      clients: generateClients(),
+      clients: [],
       tasksDone: [],
-      dataVersion: DATA_VERSION,
-      dataMonth: DATA_MONTH,
-      simDays: 0,
       view: 'galaxy',
       booting: true,
       bootRun: 0,
       selectedId: null,
       panelTab: 'overview',
       hoverId: null,
-      recording: false,
-      slowmo: false,
       muted: false,
-      autopilot: false,
-      demoMode: null,
       lang: typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('es') ? 'es' : 'en',
-      captions: true,
       paletteOpen: false,
-      timeMonth: null,
-      endCard: false,
       highlightRisk: false,
       composeFor: null,
       composeRun: 0,
       toasts: [],
       assets: {},
-      filePreview: null,
       filters: NO_FILTERS,
       pendingDelete: [],
       modal: null,
       showAiMode: true,
-      resetRun: 0,
 
       set: (p) => set(p),
 
@@ -323,47 +290,7 @@ export const useStore = create<State>()(
         }))
       },
 
-      advanceDays: (n) => {
-        const s = get()
-        const simDays = s.simDays + n
-        clock.days = simDays
-        set({
-          simDays,
-          clients: s.clients.map((c) => ({
-            ...c,
-            lastContactDays: c.lastContactDays + n,
-            dueIn: c.dueIn - n,
-            tasks: c.tasks.map((t) => ({ ...t, due: t.due - n, doneDaysAgo: t.doneDaysAgo === undefined ? undefined : t.doneDaysAgo + n })),
-            emails: c.emails.map((m) => ({ ...m, daysAgo: m.daysAgo + n })),
-            timeline: c.timeline.map((e) => ({ ...e, daysAgo: e.daysAgo + n })),
-            notes: c.notes.map((x) => ({ ...x, daysAgo: x.daysAgo + n })),
-            files: c.files.map((f) => ({ ...f, daysAgo: f.daysAgo + n })),
-          })),
-        })
-      },
-
       setFilters: (f) => set((s) => ({ filters: { ...s.filters, ...f } })),
-
-      resetDemo: () => {
-        if (LIVE) { location.reload(); return }
-        clock.days = 0
-        resetSim()
-        set((s) => ({
-          clients: generateClients(),
-          tasksDone: [],
-          dataMonth: DATA_MONTH,
-          simDays: 0,
-          selectedId: null,
-          timeMonth: null,
-          highlightRisk: false,
-          composeFor: null,
-          filters: NO_FILTERS,
-          pendingDelete: [],
-          modal: null,
-          filePreview: null,
-          resetRun: s.resetRun + 1,
-        }))
-      },
 
       toast: (text, tone) => {
         const t = { id: toastId++, text, tone }
@@ -372,7 +299,7 @@ export const useStore = create<State>()(
       },
     }),
     {
-      name: LIVE ? 'pitta-live' : 'nebula-crm',
+      name: 'pitta-live',
       version: DATA_VERSION,
       storage: createJSONStorage(() => {
         // storage can be unavailable (private mode, blocked site data): fall back to memory
@@ -386,18 +313,11 @@ export const useStore = create<State>()(
           return { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: (k) => void mem.delete(k) }
         }
       }),
-      partialize: (s) => ({ ...(LIVE ? {} : { clients: s.clients, tasksDone: s.tasksDone }), dataVersion: s.dataVersion, dataMonth: s.dataMonth, simDays: s.simDays, muted: s.muted, lang: s.lang, showAiMode: s.showAiMode }),
-      onRehydrateStorage: () => (s) => {
-        if (!s) return
-        if (LIVE) return
-        const valid = Array.isArray(s.clients) && s.clients.every((c) => c && typeof c.id === 'string' && Array.isArray(c.tasks))
-        if (!valid || s.dataMonth !== DATA_MONTH) s.resetDemo()
-        else clock.days = s.simDays ?? 0
-      },
-      // any older schema: start fresh from the seed (keeps language and sound preferences)
+      partialize: (s) => ({ muted: s.muted, lang: s.lang, showAiMode: s.showAiMode }),
+      // esquemas viejos (incluida la demo): solo se conservan idioma y sonido
       migrate: (old) => {
         const o = (old ?? {}) as Partial<State>
-        return { clients: generateClients(), tasksDone: [], dataVersion: DATA_VERSION, dataMonth: DATA_MONTH, simDays: 0, muted: !!o.muted, lang: o.lang ?? 'es' } as unknown as State
+        return { muted: !!o.muted, lang: o.lang ?? 'es', showAiMode: o.showAiMode } as unknown as State
       },
     },
   ),

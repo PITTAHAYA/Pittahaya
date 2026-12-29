@@ -1,4 +1,3 @@
-import { LIVE } from '../live/bridge'
 import { PerformanceMonitor } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useState } from 'react'
@@ -10,7 +9,6 @@ import { BootParticles } from './BootParticles'
 import { CameraRig } from './CameraRig'
 import { Core, LostVoid, Rings } from './Core'
 import { Effects } from './Effects'
-import { FocusCards } from './FocusCards'
 import { ParticleStream, Supernova3D } from './FX3D'
 import { GalaxyDust } from './GalaxyDust'
 import { Globe } from './Globe'
@@ -78,7 +76,6 @@ export function Scene({ onReady }: { onReady: () => void }) {
       <Supernova3D />
       <ParticleStream />
       <BootParticles />
-      {!LIVE && <FocusCards />}
       <Interaction />
       <Effects />
       <Prewarm onReady={onReady} />

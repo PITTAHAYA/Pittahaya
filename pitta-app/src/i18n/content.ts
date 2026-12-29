@@ -146,62 +146,13 @@ export const cx = {
   country: (country: string, lang?: Lang) => (L(lang) === 'es' ? COUNTRIES_ES[country] ?? country : country),
   task: (key: string | undefined, fallback: string, lang?: Lang) => (key && TASKS[key] ? TASKS[key][L(lang)] : fallback),
 
-  email(c: Client, m: EmailMessage, lang?: Lang): { subject: string; body: string } {
-    const l = L(lang)
-    if (!m.tpl) return { subject: m.subject, body: m.body }
-    if (m.tpl.startsWith('d-')) return draftText(c, m.tpl, l)
-    const proj = cx.project(c, l)
-    const subj = `${c.company} × Pittahaya — ${proj}`
-    const T: Record<string, { en: [string, string]; es: [string, string] }> = {
-      e1: {
-        en: [subj, `Hi Juan,\n\nWe've admired Pittahaya's work for a while — the Maison Oro identity in particular. We're planning a ${proj} for next year and would love to explore working together.\n\nWould you have time for a call next week?\n\nBest,\n${c.first}`],
-        es: [subj, `Hola Juan:\n\nAdmiramos el trabajo de Pittahaya desde hace tiempo, sobre todo la identidad de Maison Oro. Estamos planeando ${articleFor(proj)} para el próximo año y nos encantaría explorar trabajar juntos.\n\n¿Tendrías tiempo para una llamada la próxima semana?\n\nSaludos,\n${c.first}`],
-      },
-      e2: {
-        en: [`Re: ${subj}`, `Dear ${c.first},\n\nThank you — that's very kind. A ${proj} is exactly the kind of work our studio loves. I've attached our credentials and two relevant case studies.\n\nThursday at 10:00 Pacific works on our side. Looking forward to it.\n\nWarmly,\nJuan`],
-        es: [`Re: ${subj}`, `Hola ${c.first}:\n\nMuchas gracias, es muy amable. ${capFirst(articleFor(proj))} es justo el tipo de trabajo que nos encanta en el estudio. Te adjunto nuestra presentación y dos casos de éxito relevantes.\n\nEl jueves a las 10:00 (hora del Pacífico) nos queda perfecto. ¡Nos vemos!\n\nUn abrazo,\nJuan`],
-      },
-      e3: {
-        en: [`Re: ${subj}`, `Juan,\n\nThe team loved the session. We're aligned on the direction — quiet, tactile, unmistakably ours. Could you send over scope and fees so we can take it to the board?\n\n${c.first}`],
-        es: [`Re: ${subj}`, `Juan:\n\nAl equipo le encantó la sesión. Estamos alineados con la dirección: sobria, táctil, inconfundiblemente nuestra. ¿Nos podrías enviar el alcance y los honorarios para llevarlo al consejo?\n\n${c.first}`],
-      },
-      e4: {
-        en: [`Proposal — ${proj}`, `Hi ${c.first},\n\nPlease find our proposal attached: three phases (Discovery, Design, Rollout) over 14 weeks, with a dedicated creative director and weekly reviews.\n\nHappy to walk you through it whenever suits.\n\nJuan`],
-        es: [`Propuesta — ${proj}`, `Hola ${c.first}:\n\nTe adjunto nuestra propuesta: tres fases (Descubrimiento, Diseño, Implementación) en 14 semanas, con un director creativo dedicado y revisiones semanales.\n\nCon gusto te la presento cuando te acomode.\n\nJuan`],
-      },
-      e5won: {
-        en: [`Re: Proposal — ${proj}`, `Juan — signed copy attached. We're thrilled. Let's set the kickoff.\n\n${c.first}`],
-        es: [`Re: Propuesta — ${proj}`, `Juan, te adjunto la copia firmada. Estamos felices. Agendemos el arranque.\n\n${c.first}`],
-      },
-      e5: {
-        en: [`Re: Proposal — ${proj}`, `Thanks Juan. The board is positive. Two small questions on the payment schedule and the rollout phase — can we discuss this week?\n\n${c.first}`],
-        es: [`Re: Propuesta — ${proj}`, `Gracias, Juan. El consejo lo ve con buenos ojos. Tenemos dos dudas pequeñas sobre el calendario de pagos y la fase de implementación. ¿Lo hablamos esta semana?\n\n${c.first}`],
-      },
-    }
-    const pair = T[m.tpl]?.[l]
-    return pair ? { subject: pair[0], body: pair[1] } : { subject: m.subject, body: m.body }
+  /** Correos y notas reales se muestran tal como están en el CRM. */
+  email(_c: Client, m: EmailMessage, _lang?: Lang): { subject: string; body: string } {
+    return { subject: m.subject, body: m.body }
   },
 
-  note(c: Client, n: Note, lang?: Lang) {
-    if (n.tpl === undefined) return n.text
-    const pool = L(lang) === 'es'
-      ? [
-          `${c.first} prefiere notas de voz cortas a correos largos. Responde más rápido temprano por la mañana.`,
-          'La decisión se comparte con el consejo: preparar un resumen de una página para cada hito.',
-          'Le encantó la paleta de latón y travertino del taller. Mantener viva esa línea.',
-          'Presupuesto flexible si llegamos a la ventana de lanzamiento de primavera.',
-          'Mencionó la apertura de una segunda propiedad el próximo año: posible proyecto adicional.',
-          'Quiere un único punto de contacto; asignar un director creativo dedicado.',
-        ]
-      : [
-          `${c.first} prefers short voice notes over long emails. Responds fastest early morning.`,
-          'Decision is shared with the board — prepare a one-page summary for every milestone.',
-          'Loved the brass and travertine palette in the workshop. Keep that thread alive.',
-          'Budget flexible if we can hit the spring launch window.',
-          'Mentioned a second property opening next year — potential follow-on project.',
-          'Wants a single point of contact; assign a dedicated creative director.',
-        ]
-    return pool[n.tpl] ?? n.text
+  note(_c: Client, n: Note, _lang?: Lang) {
+    return n.text
   },
 
   event(c: Client, e: TimelineEvent, lang?: Lang): { title: string; detail: string } {
@@ -238,73 +189,6 @@ export const cx = {
       default: return { title: e.title, detail: e.detail }
     }
   },
-
-  insight(c: Client, lang?: Lang): { text: string; cta: string } {
-    const es = L(lang) === 'es'
-    const pct = c.id === 'marco-salazar' ? 34 : 22 + Math.floor((c.seed * 7) % 20)
-    if (c.stage === 'won')
-      return es
-        ? { text: '¡Firmado! Los estudios que envían una nota de arranque en menos de 48 horas logran un 27% más de satisfacción. ¿Redacto el arranque?', cta: 'Redactar arranque' }
-        : { text: 'Signed. Studios that send a kickoff note within 48 hours see 27% higher client satisfaction. Draft the kickoff?', cta: 'Draft kickoff' }
-    if (c.lastContactDays >= 7)
-      return es
-        ? { text: `${USER.first} no ha sabido de ${c.first} en ${c.lastContactDays} días. Los negocios así cierran un ${pct}% más rápido con un seguimiento antes de 10 días. ¿Redacto uno?`, cta: 'Redactar' }
-        : { text: `${USER.first} hasn't heard from ${c.first} in ${c.lastContactDays} days. Deals like this close ${pct}% faster with a follow-up within 10 days. Draft one?`, cta: 'Draft' }
-    if (c.stage === 'negotiation')
-      return es
-        ? { text: `${c.first} abrió el contrato 4 veces desde el martes. El interés está alto: una solicitud de firma hoy cierra el 81% de las veces. ¿Redacto una?`, cta: 'Redactar' }
-        : { text: `${c.first} opened the contract 4 times since Tuesday. Momentum is high — a signature request today closes 81% of the time. Draft one?`, cta: 'Draft' }
-    if (c.stage === 'proposal')
-      return es
-        ? { text: `El equipo de ${c.first} vio la propuesta 6 veces esta semana y el interés subió 18%. ¿Ofrecemos una presentación en vivo?`, cta: 'Redactar' }
-        : { text: `${c.first}'s team viewed the proposal 6 times this week and engagement is up 18%. Offer a live walkthrough?`, cta: 'Draft' }
-    if (c.stage === 'qualified')
-      return es
-        ? { text: `${c.company} se parece a 3 de tus mejores cierres del año. Un moodboard a la medida duplica las respuestas en esta etapa. ¿Redacto una nota?`, cta: 'Redactar' }
-        : { text: `${c.company} looks like 3 of your best wins this year. A tailored moodboard doubles reply rates at this stage. Draft a note?`, cta: 'Draft' }
-    return es
-      ? { text: `${c.first} llegó a Pittahaya por recomendación. Los prospectos que reciben un caso de éxito en 48 horas convierten 2.3× más. ¿Redacto una presentación?`, cta: 'Redactar' }
-      : { text: `${c.first} found Pittahaya through a referral. Leads who get a case study within 48 hours convert 2.3× more often. Draft an intro?`, cta: 'Draft' }
-  },
-
-  /** Which AI draft fits this client right now (stored on the sent email as its template). */
-  draftKind(c: Client) {
-    if (c.id === 'marco-salazar') return 'd-marco'
-    if (c.stage === 'won') return 'd-won'
-    if (c.stage === 'negotiation') return 'd-neg'
-    if (c.stage === 'proposal') return 'd-prop'
-    return 'd-other'
-  },
-  draft(c: Client, lang?: Lang) {
-    return draftText(c, cx.draftKind(c), L(lang))
-  },
 }
 
-function draftText(c: Client, kind: string, l: Lang): { subject: string; body: string } {
-  const proj = cx.project(c, l)
-  if (l === 'es') {
-    const sign = `Un abrazo,\n${USER.first}`
-    switch (kind) {
-      case 'd-marco': return { subject: `Re: Propuesta — ${proj}`, body: `Hola Marco:\n\nCon la cosecha en pleno, cada semana sin el nuevo empaque es una semana vendiendo con la imagen vieja. La propuesta de ${proj} sigue lista.\n\n¿Qué es lo que hoy frena la decisión de tu lado?\n\n${sign}` }
-      case 'd-won': return { subject: `Bienvenidos a Pittahaya — arranque de ${proj}`, body: `Hola ${c.first}:\n\nEstamos felices de empezar. Te adjunto el paquete de bienvenida y al equipo que te acompañará en cada paso, liderado por nuestro director creativo, Luca Ferri.\n\n¿Podemos reservar 90 minutos la próxima semana para el taller de arranque? El martes o miércoles por la mañana nos quedan bien.\n\n${sign}` }
-      case 'd-neg': return { subject: `Listo para firma — ${proj}`, body: `Hola ${c.first}:\n\nGracias por las preguntas tan puntuales de esta semana. Ya incorporé los cambios y el acuerdo final está listo para firma.\n\nSi les sirve, en quince minutos puedo repasar los últimos detalles con tu equipo, cuando les acomode.\n\n${sign}` }
-      case 'd-prop': return { subject: '¿Repasamos la propuesta juntos?', body: `Hola ${c.first}:\n\nUn PDF no muestra el porqué de cada decisión. En 30 minutos te explico qué problema de tu negocio resuelve cada parte.\n\n¿Te funciona el jueves a las 10:00?\n\n${sign}` }
-      default: return { subject: `${c.company} × Pittahaya — algunas ideas`, body: `Hola ${c.first}:\n\nFue un gusto conocer los planes para ${articleFor(proj)}. Preparé un moodboard breve y dos casos de éxito muy cercanos a lo que buscan.\n\n¿Tendrías tiempo para una llamada la próxima semana y revisarlos juntos?\n\n${sign}` }
-    }
-  }
-  const sign = `Warmly,\n${USER.first}`
-  switch (kind) {
-    case 'd-marco': return { subject: `Re: Proposal — ${proj}`, body: `Dear Marco,\n\nWith harvest in full swing, every week without the new packaging is a week selling with the old look. The proposal for the ${proj} is still ready.\n\nWhat is holding the decision back on your side?\n\n${sign}` }
-    case 'd-won': return { subject: `Welcome to Pittahaya — kickoff for ${proj}`, body: `Dear ${c.first},\n\nWe're delighted to begin. Attached is your onboarding pack and the team who'll be with you every step — led by our creative director, Luca Ferri.\n\nCould we hold 90 minutes next week for the kickoff workshop? Tuesday or Wednesday morning both work on our side.\n\n${sign}` }
-    case 'd-neg': return { subject: `Ready for signature — ${proj}`, body: `Dear ${c.first},\n\nThank you for the thoughtful questions this week. I've incorporated the changes and the final agreement is ready for signature.\n\nIf it's helpful, I can walk your team through the last details in fifteen minutes — whenever suits you.\n\n${sign}` }
-    case 'd-prop': return { subject: 'A quick walkthrough of the proposal?', body: `Dear ${c.first},\n\nA PDF can't show why each decision was made. In 30 minutes I'll show you which problem in your business each part solves.\n\nDoes Thursday at 10:00 work?\n\n${sign}` }
-    default: return { subject: `${c.company} × Pittahaya — a few ideas`, body: `Dear ${c.first},\n\nIt was a pleasure hearing about the ${proj}. I've put together a short moodboard and two case studies that feel close to your ambitions.\n\nWould you have time for a call next week to explore them together?\n\n${sign}` }
-  }
-}
-
-/** Spanish article by the project noun's gender: "una identidad de marca…", "un sistema de diseño…". */
-const MASC = new Set(['concepto', 'rebranding', 'sistema', 'diseño', 'interiorismo', 'evento', 'pabellón', 'catálogo', 'rediseño', 'club', 'sitio', 'lookbook', 'empaque', 'centro'])
-function articleFor(proj: string) {
-  return `${MASC.has(proj.split(' ')[0].toLowerCase()) ? 'un' : 'una'} ${proj}`
-}
 const capFirst = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)

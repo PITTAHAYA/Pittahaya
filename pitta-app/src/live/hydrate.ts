@@ -6,7 +6,7 @@
  */
 import type { Client, EmailMessage, FileItem, Note, Task, TimelineEvent } from '../data/types'
 import { useStore } from '../store/useStore'
-import { crm, liveLeads, LIVE } from './bridge'
+import { crm, liveLeads } from './bridge'
 
 const days = (iso?: string | null) => (iso ? Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 864e5)) : 0)
 const inDays = (d?: string | null) => (d ? Math.round((new Date(d + 'T12:00:00').getTime() - Date.now()) / 864e5) : 0)
@@ -15,7 +15,7 @@ const size = (b: number) => (b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Ma
 const loading = new Set<string>()
 
 export async function hydrateClient(id: string) {
-  if (!LIVE || loading.has(id) || !/^[0-9a-f-]{36}$/i.test(id)) return
+  if (loading.has(id) || !/^[0-9a-f-]{36}$/i.test(id)) return
   loading.add(id)
   try {
     const [d, f] = await Promise.all([crm({ action: 'lead', id }), crm({ action: 'files', lead_id: id }).catch(() => ({ files: [] }))])

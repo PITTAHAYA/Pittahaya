@@ -78,7 +78,7 @@ export function FlowView() {
       <div className="pz-alerts">{alerts.map((x, i) => <div key={i} className={`pz-alert ${x.tone}`}><i />{x.text}{x.act && <button className="pz-link" onClick={x.act}>{x.actLabel} →</button>}</div>)}</div>
       <div className="pz-card big">
         <div className="pz-flowhead"><div className="pz-cap">Flujo de caja · 6 meses reales + 6 proyectados</div><Legend /></div>
-        <FlowChart hist={months.filter((m) => m.month < nowK).slice(-6)} rows={model.rows} cash0={fin.cash} />
+        <FlowChart hist={months.filter((m) => m.month < nowK).slice(-6)} rows={model.rows} />
         <p className="pz-dim" style={{ fontSize: 12, marginTop: 8 }}>Proyección base = MRR + cobros pendientes (por fecha de vencimiento) + propuestas ponderadas (25% / 15%) y calificados (10%). La banda superior suma la mitad de tu venta nueva promedio. Gastos = promedio de los últimos 3 meses.</p>
       </div>
       <div className="pz-grid2">
@@ -128,7 +128,7 @@ function Recurring({ fin, save }: { fin: Fin; save: (b: Record<string, unknown>)
 }
 
 /** Gráfico propio con brillo: barras entra/sale, línea de caja; lo proyectado va punteado con banda. */
-function FlowChart({ hist, rows, cash0 }: { hist: { month: string; revenue: number; expenses: number }[]; rows: { k: string; base: number; opt: number; out: number; cash: number | null }[]; cash0: number | null }) {
+function FlowChart({ hist, rows }: { hist: { month: string; revenue: number; expenses: number }[]; rows: { k: string; base: number; opt: number; out: number; cash: number | null }[] }) {
   const [hov, setHov] = useState<number | null>(null)
   const pts = [...hist.map((h) => ({ k: h.month, inV: h.revenue, hi: h.revenue, out: h.expenses, cash: null as number | null, fut: false })), ...rows.map((r) => ({ k: r.k, inV: r.base, hi: r.opt, out: r.out, cash: r.cash, fut: true }))]
   const W = 900, H = 260, P = 34, n = Math.max(1, pts.length), bw = (W - P * 2) / n

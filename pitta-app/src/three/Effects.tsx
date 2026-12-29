@@ -2,10 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Bloom, ChromaticAberration, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { BlendFunction, BloomEffect, ChromaticAberrationEffect, Effect } from 'postprocessing'
 import { forwardRef, useMemo, useRef } from 'react'
-import { Uniform, Vector2, Vector3 } from 'three'
+import { Uniform, Vector2 } from 'three'
 import { fx } from '../lib/fx'
-import { sim } from '../lib/sim'
-import { cam } from '../lib/director'
 
 const warpFrag = /* glsl */ `
 #define sq(x) ((x) * (x))

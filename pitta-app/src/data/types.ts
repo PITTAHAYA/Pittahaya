@@ -3,14 +3,6 @@ export type Stage = 'lead' | 'qualified' | 'proposal' | 'negotiation' | 'won' | 
 export const OPEN_STAGES: Stage[] = ['lead', 'qualified', 'proposal', 'negotiation']
 export const STAGE_ORDER: Stage[] = ['lead', 'qualified', 'proposal', 'negotiation', 'won']
 
-export const STAGE_LABEL: Record<Stage, string> = {
-  lead: 'Lead',
-  qualified: 'Qualified',
-  proposal: 'Proposal',
-  negotiation: 'Negotiation',
-  won: 'Won',
-  lost: 'Lost',
-}
 
 export interface EmailMessage {
   id: string

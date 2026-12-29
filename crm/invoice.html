@@ -195,7 +195,7 @@ async function init() {
       return;
     }
     // Modo 2: emitir una factura nueva desde un lead.
-    if (!leadId) { window.location.href = '/crm/index.html'; return; }
+    if (!leadId) { window.location.href = '/crm/pitta/'; return; }
     document.getElementById('backLink').href = '/crm/pitta/?client=' + leadId;
     const data = await api({ action: 'lead', id: leadId });
     lead = data.lead;

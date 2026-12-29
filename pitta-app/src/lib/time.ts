@@ -1,12 +1,7 @@
-import { gsap } from 'gsap'
 
 /** Global time scale shared by GSAP, the WebGL clock and scripted waits (S = slow motion). */
 export const time = { scale: 1, elapsed: 0 }
 
-export function setTimeScale(s: number) {
-  time.scale = s
-  gsap.globalTimeline.timeScale(s)
-}
 
 /** setTimeout that respects slow motion. Resolves early if the signal aborts. */
 export function wait(ms: number, signal?: AbortSignal) {

@@ -1,21 +1,14 @@
-import { LIVE } from '../live/bridge'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Client } from '../data/types'
 import {
   closeDeal,
-  replayBoot,
-  returnToNow,
   selectClient,
   setView,
   showAtRisk,
-  showRevenue,
   toggleFullscreen,
-  toggleRecording,
-  toggleSlowmo,
 } from '../lib/actions'
 import { play, setMuted } from '../lib/audio'
-import { startAutopilot, startReel } from '../autopilot/autopilot'
 import { cam, director } from '../lib/director'
 import { fmtMoney } from '../lib/format'
 import { clientIndex, getState, useStore } from '../store/useStore'
@@ -23,8 +16,7 @@ import { stageLabel, toggleLang, useLang, useT } from '../i18n'
 import { STRINGS } from '../i18n/strings'
 import { cx } from '../i18n/content'
 import { Avatar } from './Avatar'
-import { advance, exportCsv } from './CrmUI'
-import { resetDemoAll } from '../lib/actions'
+import { exportCsv } from './CrmUI'
 
 interface Cmd {
   id: string
@@ -59,7 +51,7 @@ function fuzzy(q: string, text: string) {
 }
 
 /** Command keywords plus the command's name in both languages, so "show at risk" works in the Spanish UI and vice versa. */
-const kw = (key: 'cmdPipeline' | 'cmdWorld' | 'cmdGalaxy' | 'cmdRisk' | 'cmdRevenue' | 'cmdToday' | 'cmdTime' | 'cmdReel' | 'cmdAutopilot' | 'cmdLang' | 'cmdRecord' | 'cmdSlow' | 'cmdFull' | 'cmdMute' | 'cmdIntro' | 'cmdEnd' | 'cmdReset', words: string) =>
+const kw = (key: 'cmdPipeline' | 'cmdWorld' | 'cmdGalaxy' | 'cmdRisk' | 'cmdToday' | 'cmdLang' | 'cmdFull' | 'cmdMute', words: string) =>
   `${words} ${STRINGS.en[key]} ${STRINGS.es[key]}`
 
 /** Natural-language verbs in both languages: "close marco" / "cerrar marco", "open hiroshi" / "abrir hiroshi". */
@@ -106,7 +98,6 @@ function Palette() {
 
   const close = () => set({ paletteOpen: false })
 
-  const DEMO_ONLY = new Set(['time', 'reel', 'autopilot', 'record', 'slow', 'end', 'reset', 'intro', 'revenue'])
   const commands = useMemo<Cmd[]>(
     () => [
       // keywords carry both languages so either phrasing works whatever the UI language
@@ -114,25 +105,15 @@ function Palette() {
       { id: 'world', label: t.cmdWorld, hint: t.cmdWorldHint, keywords: kw('cmdWorld', 'world globe globo map countries geography mundo mapa paises geografia'), icon: '◍', run: () => setView('world') },
       { id: 'galaxy', label: t.cmdGalaxy, hint: t.cmdGalaxyHint, keywords: kw('cmdGalaxy', 'galaxy home dashboard main galaxia inicio panel principal'), icon: '✦', run: () => setView('galaxy') },
       { id: 'risk', label: t.cmdRisk, hint: t.cmdRiskHint, keywords: kw('cmdRisk', 'at risk cold churn quiet stale danger en riesgo frio abandono silencio inactivos peligro'), icon: '!', run: showAtRisk },
-      { id: 'revenue', label: t.cmdRevenue, hint: t.cmdRevenueHint, keywords: kw('cmdRevenue', 'revenue money pipeline value core total ingresos dinero valor nucleo ventas'), icon: '$', run: showRevenue },
       { id: 'today', label: t.cmdToday, hint: t.cmdTodayHint, keywords: kw('cmdToday', 'today focus tasks todo agenda hoy enfoque tareas pendientes'), icon: '☀', run: () => setView('focus') },
-      { id: 'time', label: t.cmdTime, hint: t.cmdTimeHint, keywords: kw('cmdTime', 'time machine history rewind past scrub timeline year maquina del tiempo historia rebobinar pasado año'), icon: '↺', run: () => rewind() },
-      { id: 'reel', label: t.cmdReel, hint: t.cmdReelHint, keywords: kw('cmdReel', 'reel instagram video 30 seconds short v segundos corto'), icon: '◉', run: () => startReel() },
-      { id: 'autopilot', label: t.cmdAutopilot, hint: t.cmdAutopilotHint, keywords: kw('cmdAutopilot', 'demo autopilot tour play d piloto automatico recorrido'), icon: '▶', run: () => startAutopilot() },
       { id: 'lang', label: t.cmdLang, hint: t.cmdLangHint, keywords: kw('cmdLang', 'language idioma spanish español english ingles traducir translate l'), icon: 'Aa', run: toggleLang },
-      { id: 'record', label: t.cmdRecord, hint: t.cmdRecordHint, keywords: kw('cmdRecord', 'record recording clean r grabar grabacion limpio'), icon: '●', run: toggleRecording },
-      { id: 'slow', label: t.cmdSlow, hint: t.cmdSlowHint, keywords: kw('cmdSlow', 'slow motion slowmo s camara lenta lento'), icon: '◐', run: toggleSlowmo },
       { id: 'full', label: t.cmdFull, hint: t.cmdFullHint, keywords: kw('cmdFull', 'fullscreen full screen f pantalla completa'), icon: '⛶', run: toggleFullscreen },
       { id: 'mute', label: t.cmdMute, hint: t.cmdMuteHint, keywords: kw('cmdMute', 'mute sound audio m silenciar sonido'), icon: '♪', run: () => { const m = !getState().muted; setMuted(m); set({ muted: m }) } },
-      { id: 'intro', label: t.cmdIntro, hint: t.cmdIntroHint, keywords: kw('cmdIntro', 'intro boot replay logo arranque repetir'), icon: '◉', run: replayBoot },
-      { id: 'end', label: t.cmdEnd, hint: t.cmdEndHint, keywords: kw('cmdEnd', 'end card credits pittahaya outro tarjeta final creditos'), icon: '◆', run: () => set({ endCard: true }) },
-      { id: 'reset', label: t.cmdReset, hint: `${t.cmdResetHint} · Shift+R`, keywords: kw('cmdReset', 'reset restore demo data fresh reiniciar restaurar datos'), icon: '⟲', run: resetDemoAll },
       { id: 'new', label: t.newClient, hint: 'N', keywords: 'new client create add nuevo cliente crear agregar alta', icon: '+', run: () => set({ modal: { kind: 'create' } }) },
-      ...(LIVE ? [] : [{ id: 'plus7', label: t.plus7, hint: t.simDate, keywords: '+7 dias days week semana avanzar tiempo time forward +7', icon: '»', run: () => advance(7) },
-      { id: 'plus1', label: t.plus1, hint: t.simDate, keywords: '+1 dia day manana tomorrow avanzar tiempo time +1', icon: '›', run: () => advance(1) }]),
       { id: 'csv', label: t.exportCsv, hint: 'CSV', keywords: 'export csv download excel exportar descargar', icon: '⇩', run: exportCsv },
       { id: 'help', label: t.help, hint: '?', keywords: 'help shortcuts keys atajos ayuda teclado', icon: '?', run: () => set({ modal: { kind: 'help' } }) },
-    ].filter((c) => !LIVE || !DEMO_ONLY.has(c.id)).concat(LIVE ? [{ id: 'treasury', label: lang === 'es' ? 'Abrir Tesoro' : 'Open Treasury', hint: '$', keywords: 'tesoro treasury dinero money finanzas finance impuestos taxes iva gst cobrar facturas invoices gastos expenses', icon: '$', run: () => import('../live/fiscal').then((f) => f.useFiscal.setState({ open: true })) } as Cmd] : []),
+      { id: 'treasury', label: lang === 'es' ? 'Abrir Tesoro' : 'Open Treasury', hint: '$', keywords: 'tesoro treasury dinero money finanzas finance impuestos taxes iva gst cobrar facturas invoices gastos expenses', icon: '$', run: () => import('../pz/data').then((m) => m.useP.setState({ view: 'finance' })) },
+    ],
     [set, t, lang],
   )
 
@@ -202,14 +183,6 @@ function Palette() {
     setTimeout(() => c.run(), 60)
   }
 
-  const rewind = () => {
-    setView('galaxy')
-    const o = { m: 9.9 }
-    import('gsap').then(({ gsap }) =>
-      gsap.to(o, { m: 0.2, duration: 3, ease: 'power2.inOut', onUpdate: () => getState().set({ timeMonth: o.m }), onComplete: () => void setTimeout(returnToNow, 1500) }),
-    )
-  }
-
   return (
     <motion.div className="palette-backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} onMouseDown={(e) => e.target === e.currentTarget && (close(), previewed.current && !getState().selectedId && cam.follow >= 0 && director.home())}>
       <motion.div
@@ -240,7 +213,7 @@ function Palette() {
                 e.preventDefault()
                 setSel((s) => Math.max(0, s - 1))
                 play('tick')
-              } else if (e.key === 'Enter') { if (LIVE && q.trim() && (!results.length || /^(pitta|agenda|escr[ií]bele|qui[eé]n|qu[eé]|cu[aá]nto|who|what|schedule|email)\b/i.test(q.trim()))) { set({ paletteOpen: false }); import('../pz/data').then((d) => d.askPitta(q.trim(), lang === 'en' ? 'en' : 'es')) } else run(results[sel]) }
+              } else if (e.key === 'Enter') { if (q.trim() && (!results.length || /^(pitta|agenda|escr[ií]bele|qui[eé]n|qu[eé]|cu[aá]nto|who|what|schedule|email)\b/i.test(q.trim()))) { set({ paletteOpen: false }); import('../pz/data').then((d) => d.askPitta(q.trim(), lang === 'en' ? 'en' : 'es')) } else run(results[sel]) }
               else if (e.key === 'Escape') {
                 close()
                 if (previewed.current && !getState().selectedId) director.home()
@@ -265,7 +238,7 @@ function Palette() {
               {i === sel && <kbd>↵</kbd>}
             </motion.button>
           ))}
-          {results.length === 0 && <div className="palette-empty">{LIVE && q.trim() ? `↵  ${lang === 'en' ? 'Ask PITTA' : 'Pedírselo a PITTA'}: “${q.trim()}”` : t.paletteEmpty}</div>}
+          {results.length === 0 && <div className="palette-empty">{q.trim() ? `↵  ${lang === 'en' ? 'Ask PITTA' : 'Pedírselo a PITTA'}: “${q.trim()}”` : t.paletteEmpty}</div>}
         </div>
       </motion.div>
     </motion.div>

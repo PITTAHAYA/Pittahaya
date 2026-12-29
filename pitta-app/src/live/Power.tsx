@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react'
-import { crm, LIVE } from './bridge'
+import { crm } from './bridge'
 import { useStore } from '../store/useStore'
 
 /** Interruptor de la IA de PITTA (apagada = no gasta nada). Solo en modo real. */
 export function PowerSwitch() {
   const [on, setOn] = useState<boolean | null>(null)
   const lang = useStore((s) => s.lang)
-  useEffect(() => { if (LIVE) crm({ action: 'pitta-power' }).then((r) => setOn(!!r.on)).catch(() => setOn(false)) }, [])
-  if (!LIVE || on === null) return null
+  useEffect(() => { crm({ action: 'pitta-power' }).then((r) => setOn(!!r.on)).catch(() => setOn(false)) }, [])
+  if (on === null) return null
   const es = lang === 'es'
   const toggle = async () => {
     const next = !on

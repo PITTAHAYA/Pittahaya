@@ -2,7 +2,6 @@ import { cleanTitle, titleInstant, toBusiness, wallIn } from './time'
 import { T } from '../design-tokens'
 /**
  * PITTA · capa de datos. Una sola fuente: /api/crm (la misma del CRM).
- * En modo demo (crm_demo=1 o fuera de /crm/) usa una muestra local y no escribe nada.
  */
 import { create } from 'zustand'
 
@@ -21,9 +20,6 @@ export type Detail = { lead: Lead; notes: { id: string; content: string; author:
 export type Pending = { id: string; label: string; preview: string }
 export type Msg = { who: 'me' | 'pitta'; text: string; pending?: Pending[]; links?: { label: string; url: string }[] }
 
-const isDemo = () => { try { return localStorage.getItem('crm_demo') === '1' } catch { return false } }
-export const LIVE = location.pathname.startsWith('/crm/') && !isDemo()
-
 function token(): string | null {
   for (let i = 0; i < localStorage.length; i++) {
     const k = localStorage.key(i) || ''
@@ -33,7 +29,6 @@ function token(): string | null {
 }
 
 export async function api(params: Record<string, string>, method = 'GET', body?: unknown): Promise<any> {
-  if (!LIVE) return demoApi(params, method, body)
   const t = token()
   if (!t) { location.href = '/crm/login.html?next=' + encodeURIComponent(location.pathname); throw new Error('Sesión requerida') }
   const r = await fetch('/api/crm?' + new URLSearchParams(params), { method, headers: { Authorization: 'Bearer ' + t, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined })
@@ -157,42 +152,6 @@ export function health(l: Lead): 'ok' | 'cool' | 'risk' {
 }
 export const initials = (n: string) => n.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]).join('').toUpperCase()
 
-/* ------------------------------------------------------------------ demo (sin escribir nada) */
-const D = (n: number) => new Date(Date.now() - n * 864e5).toISOString()
-const F = (n: number) => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10)
-const demo = {
-  leads: [
-    ['Mario Pérez', 'Café Andino', 'Web + recepcionista AI', 'ec', 'proposal_sent', 3200, 0, 6],
-    ['Sarah Lee', 'Brightpath Studio', 'Website + AI agent', 'ca', 'won', 5400, 2700, 12],
-    ['Camila Herrera', 'Estudio Herrera', 'Landing de lujo', 'ec', 'new', 1800, 0, 0],
-    ['Liam Bennett', 'Bennett Realty', 'AI automation', 'ca', 'qualified', 6100, 0, 3],
-    ['Valeria Ortiz', 'Ortiz Dental', 'Web + citas IA', 'ec', 'contacted', 2400, 0, 9],
-    ['Noah Tremblay', 'Northline Coffee', 'Shopify + IA', 'ca', 'won', 4200, 4200, 30],
-    ['Daniela Ruiz', 'Ruiz Abogados', 'Web corporativa', 'ec', 'proposal_sent', 3900, 0, 2],
-    ['Ethan Clarke', 'Clarke Fitness', 'App de reservas', 'ca', 'contacted', 2800, 0, 15],
-  ].map((a, i) => ({ id: 'demo-' + i, name: a[0], company: a[1], service: a[2], country: a[3], status: a[4], deal_value: a[5], amount_paid: a[6], currency: a[3] === 'ca' ? 'CAD' : 'USD', email: `cliente${i}@ejemplo.com`, phone: '+59399000000' + i, created_at: D((a[7] as number) + 4), updated_at: D(a[7] as number), priority: i % 3 ? 'warm' : 'hot', message: 'Quiero llevar mi negocio a otro nivel.' })) as Lead[],
-}
-async function demoApi(p: Record<string, string>, method: string, _b?: unknown): Promise<any> {
-  if (method !== 'GET') { toast('Modo demo: no se guarda nada'); return {} }
-  const L = demo.leads
-  switch (p.action) {
-    case 'leads': return { leads: L }
-    case 'agenda': return { upcoming: [{ id: 'm1', lead_id: 'demo-0', title: '📅 Presentar propuesta · 10:00', due_date: F(1), lead: L[0] }, { id: 'm2', lead_id: 'demo-3', title: '📅 Llamada de cierre · 16:30', due_date: F(3), lead: L[3] }, { id: 'm3', lead_id: 'demo-6', title: '📅 Revisión de diseño · 11:00', due_date: F(6), lead: L[6] }] }
-    case 'fiscal': return { countries: [
-      { code: 'ec', name: 'Ecuador', flag: '🇪🇨', currency: 'USD', taxName: 'IVA', taxRate: 15, registered: true, threshold: 0, thresholdPct: 0, thresholdRemaining: 0, zone: 'safe', revenueCollected: 0, yearRevenue: 0, rolling12Revenue: 0, revenueThisMonth: 0, pipelineValue: 13300, outstanding: 0, taxCollected: 0, withholding: 0, taxPaid: 18, taxNet: -18, expenses: 340, directCosts: 0, operatingCosts: 340, grossProfit: 0, netProfit: -340, wonDeals: 0 },
-      { code: 'ca', name: 'Canadá', flag: '🇨🇦', currency: 'CAD', taxName: 'GST/HST', taxRate: 13, registered: false, threshold: 30000, thresholdPct: 23, thresholdRemaining: 23100, zone: 'safe', revenueCollected: 6900, yearRevenue: 6900, rolling12Revenue: 6900, revenueThisMonth: 2700, pipelineValue: 8900, outstanding: 2700, taxCollected: 0, withholding: 0, taxPaid: 0, taxNet: 0, expenses: 120, directCosts: 0, operatingCosts: 120, grossProfit: 6900, netProfit: 6780, wonDeals: 2 }] }
-    case 'monthly': return { countries: [{ months: Array.from({ length: 12 }, (_, i) => { const d = new Date(); d.setMonth(d.getMonth() - 11 + i); const r = i === 10 ? 4200 : i === 11 ? 2700 : 0; return { month: d.toISOString().slice(0, 7), label: d.toLocaleDateString('es', { month: 'short' }), revenue: r, expenses: i > 8 ? 150 : 0, profit: r - (i > 8 ? 150 : 0) } }) }] }
-    case 'invoices': return { invoices: p.lead_id && p.lead_id !== 'demo-1' ? [] : [{ id: 'i1', number: 'F-0001', client_name: 'Sarah Lee', issue_date: F(-12), status: 'issued', total: 5400, amount_paid: 2700, currency: 'CAD' }] }
-    case 'expenses': return { expenses: [{ id: 'e1', label: 'Adobe Creative Cloud', amount: 60, currency: 'USD', expense_date: F(-8), category: 'software', cost_type: 'operating' }, { id: 'e2', label: 'Hosting Vercel', amount: 20, currency: 'USD', expense_date: F(-5), category: 'software', cost_type: 'operating' }] }
-    case 'pitta-power': return { on: false }
-    case 'lead': { const l = L.find((x) => x.id === p.id)!; return { lead: l, notes: [{ id: 'n1', content: 'Llamada: le encantó el moodboard, quiere ver precios.', author: 'Juan', created_at: D(2) }, { id: 'n2', content: '✉️ Correo enviado\nAsunto: Tu propuesta Pittahaya\n\nHola, te comparto la propuesta…', author: 'PITTA', created_at: D(4) }], tasks: [{ id: 't1', title: 'Enviar contrato', due_date: F(1), completed: false }] } }
-    case 'files': return { files: [] }
-    case 'pitta-command': return { say: 'Estoy en modo demo. En tu CRM real puedo redactar, agendar y mover clientes.' }
-    default: return {}
-  }
-}
-
-/** Voz gratis del navegador; el orbe pasa a 'speaking' mientras habla. */
 /* ---------------------------------------------------------------- voz (gratis, del navegador) */
 let voiceCache: SpeechSynthesisVoice | null = null
 if (typeof window !== 'undefined' && 'speechSynthesis' in window) speechSynthesis.onvoiceschanged = () => { voiceCache = null }

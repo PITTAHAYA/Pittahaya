@@ -53,7 +53,7 @@ export const sim = {
 /** Where the cursor actor currently is: the ghost (autopilot) or the real mouse. */
 export const actor = () => (sim.ghost.active ? sim.ghost : sim.pointer)
 
-/** Clear per-planet state (reset demo). */
+/** Clear per-planet state (al recargar los datos). */
 export function resetSim() {
   sim.ringR.fill(-1)
   sim.scaleOverride.fill(1)

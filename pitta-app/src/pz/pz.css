@@ -42,7 +42,6 @@
 kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 1px solid var(--line2); color: var(--dim); }
 .pz-ai { display: flex; align-items: center; gap: 9px; height: 40px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line2); color: var(--dim); font-size: 12.5px; }
 .pz-ai i { width: 9px; height: 9px; border-radius: 50%; background: #555; } .pz-ai.on { color: var(--gold); border-color: var(--line); } .pz-ai.on i { background: var(--leaf); box-shadow: 0 0 10px var(--leaf); }
-.pz-demo { font: 600 11px var(--mono); color: var(--onyx); background: var(--gold); padding: 3px 8px; border-radius: 6px; }
 
 /* world hud */
 .pz-kpis { position: fixed; left: 114px; top: 88px; z-index: 10; display: grid; grid-template-columns: repeat(4, 172px); gap: 10px; }
@@ -63,8 +62,7 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 
 .pz-legend { position: fixed; left: 114px; bottom: 18px; z-index: 10; display: flex; gap: 16px; font-size: 11.5px; color: var(--dim); padding: 9px 14px; border-radius: 12px; background: var(--glass); border: 1px solid var(--line2); }
 .pz-legend span { display: flex; align-items: center; gap: 6px; } .pz-legend i { width: 9px; height: 9px; border-radius: 50%; } .pz-legend i.ring { border: 2px solid var(--pink); }
 .pz-ringlabel { font: 500 10px var(--sans); letter-spacing: .2em; text-transform: uppercase; color: rgba(232,201,122,.6); pointer-events: none; white-space: nowrap; }
-.pz-seedtag { pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 8px 12px; border-radius: 12px; background: rgba(7,5,7,.86); border: 1px solid var(--line); white-space: nowrap; }
-.pz-seedtag b { font: 500 14px var(--sans); } .pz-seedtag span { font-size: 11.5px; color: var(--dim); } .pz-seedtag em { font: normal 500 11.5px var(--mono); color: var(--gold); }
+
 .pz-beacon { pointer-events: none; display: flex; flex-direction: column; align-items: center; padding: 6px 10px; border-radius: 10px; background: rgba(7,5,7,.8); border: 1px solid rgba(143,209,138,.35); white-space: nowrap; max-width: 220px; }
 .pz-beacon em { font: normal 600 9.5px var(--mono); letter-spacing: .14em; color: var(--leaf); } .pz-beacon b { font: 500 12px var(--sans); } .pz-beacon span { font-size: 11px; color: var(--dim); }
 .pz-beacon.soon { border-color: var(--gold); } .pz-beacon.soon em { color: var(--gold); }
@@ -173,8 +171,6 @@ kbd { font: 500 11px var(--mono); padding: 2px 6px; border-radius: 6px; border: 
 .pz-typing { display: flex; gap: 4px; } .pz-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: pzDot 1s infinite; } .pz-typing i:nth-child(2) { animation-delay: .15s; } .pz-typing i:nth-child(3) { animation-delay: .3s; }
 @keyframes pzDot { 50% { opacity: .2; transform: translateY(-3px); } }
 .pz-approval { padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(232,201,122,.05); margin: 6px 0; } .pz-approval p { color: var(--dim); font-size: 13px; margin: 6px 0; white-space: pre-wrap; }
-
-
 
 /* compacto (laptop) y móvil */
 @media (max-width: 1400px) { .pz-kpis { grid-template-columns: repeat(2, 172px); } .pz-kpirow { grid-template-columns: repeat(3, 1fr); } }

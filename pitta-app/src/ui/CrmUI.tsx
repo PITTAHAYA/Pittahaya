@@ -1,23 +1,20 @@
-import { LIVE } from '../live/bridge'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { generateClients, NOW_MONTH } from '../data/clients'
+import { CITY_COORDS } from '../data/clients'
 import type { Client, Stage } from '../data/types'
-import { monthShort, stageLabel, useLang, useT } from '../i18n'
+import { stageLabel, useLang, useT } from '../i18n'
 import { cx } from '../i18n/content'
 import { healthLabel, reasonText } from '../i18n/health'
 import { STRINGS } from '../i18n/strings'
 import { selectClient } from '../lib/actions'
 import { play } from '../lib/audio'
-import { bus } from '../lib/bus'
 import { appDate } from '../lib/clock'
 import { countrySummary, filterClients, hasFilters } from '../lib/filters'
 import { fmtMoney } from '../lib/format'
 import { engagementOf, healthReasons, healthScore, healthStatus } from '../lib/health'
-import { isReady, kpis, needsAttention, topByValue } from '../lib/metrics'
+import { isReady, needsAttention, topByValue } from '../lib/metrics'
 import { getState, useStore, type ClientInput } from '../store/useStore'
 import { Avatar } from './Avatar'
-import { CountUp } from './CountUp'
 
 /* ------------------------------------------------------------------ helpers */
 
@@ -25,8 +22,6 @@ export const COUNTRIES = ['Ecuador', 'Canada', 'USA', 'Mexico', 'Spain', 'Colomb
 const CENTROID: Record<string, [number, number]> = {
   Ecuador: [-1.83, -78.18], Canada: [49.0, -100.0], USA: [39.0, -98.0], Mexico: [23.63, -102.55], Spain: [40.46, -3.75], Colombia: [4.57, -74.3], UK: [53.0, -1.8],
 }
-/** Known city coordinates (from the seed), used to place new clients on the globe. */
-const CITY_COORDS: Record<string, [number, number]> = Object.fromEntries(generateClients().map((c) => [c.city.toLowerCase(), [c.lat, c.lng]]))
 
 export function geocode(city: string, country: string): [number, number] {
   const known = CITY_COORDS[city.trim().toLowerCase()]
@@ -60,21 +55,7 @@ export function HealthChip({ c, score = false }: { c: Client; score?: boolean })
 
 /* ------------------------------------------------------------------ KPIs */
 
-export function PipelineKpi() {
-  const t = useT()
-  const clients = useStore((s) => s.clients)
-  const k = kpis(clients)
-  const open = clients.filter((c) => c.stage !== 'won' && c.stage !== 'lost').length
-  return (
-    <div className="kpi glass" data-kpi="pipeline">
-      <div className="kpi-label">{t.pipelineTotal}</div>
-      <CountUp className="kpi-value mono" value={k.pipeline} format={(v) => fmtMoney(v)} duration={0.9} />
-      <div className="kpi-sub">{t.openDeals(open)}</div>
-    </div>
-  )
-}
 
-export const wonLabel = () => STRINGS[getState().lang].wonThisMonth(monthShort(NOW_MONTH))
 
 /* ------------------------------------------------------------------ Alerts / ranking card */
 
@@ -157,35 +138,19 @@ export function AlertsCard() {
   )
 }
 
-/* ------------------------------------------------------------------ simulated clock */
+/* ------------------------------------------------------------------ fecha de hoy */
 
 export function SimClock() {
-  const t = useT()
   const lang = useLang()
-  const simDays = useStore((s) => s.simDays)
-  const date = appDate().toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' })
+  const date = new Date().toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-US', { weekday: 'short', month: 'short', day: 'numeric' })
   return (
-    <div className={`sim-clock ${simDays ? 'moved' : ''}`} data-testid="sim-clock">
+    <div className="sim-clock" data-testid="sim-clock">
       <div className="sim-date">
-        <span className="sim-cap">{LIVE ? (lang === 'es' ? 'HOY' : 'TODAY') : t.simDate}</span>
-        <motion.span key={date} className="mono" initial={{ y: 8, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-          {date}
-          {simDays > 0 && <em> +{simDays}d</em>}
-        </motion.span>
+        <span className="sim-cap">{lang === 'es' ? 'HOY' : 'TODAY'}</span>
+        <span className="mono">{date}</span>
       </div>
-      {!LIVE && <button data-magnetic onClick={() => advance(1)} title="]">{t.plus1}</button>}
-      {!LIVE && <button data-magnetic onClick={() => advance(7)} title="Shift+]">{t.plus7}</button>}
     </div>
   )
-}
-
-export function advance(n: number) {
-  if (LIVE) return
-  const s = getState()
-  s.advanceDays(n)
-  play('whooshSoft', { rate: 1.5, volume: 0.3 })
-  bus.emit('pulse', 0.4)
-  s.toast(STRINGS[s.lang].daysJumped(n), 'cyan')
 }
 
 /* ------------------------------------------------------------------ filters */
@@ -425,26 +390,21 @@ function ConfirmDelete({ id, onDone }: { id: string; onDone: () => void }) {
 
 export function HelpPanel() {
   const t = useT()
+  const lang = useLang()
   const rows: [string, string][] = [
     ['?', t.kHelp],
     ['⌘K', t.kCommand],
     ['G', t.kGlobe],
     ['P', t.pipeline],
-    ['W', t.world],
     ['T', t.today],
     ['N', t.newClient],
-    ['] / Shift+]', t.kPlus],
-    ['Shift+R', t.kReset],
     ['F', t.kFullscreen],
     ['L', t.kLanguage],
-    ['R', t.kRecord],
-    ['S', t.kSlowmo],
     ['M', t.kMute],
-    ['V', t.kReel],
-    ['D', t.kAutopilot],
     ['Esc', t.close],
-  ].filter(([k]) => !LIVE || !['] / Shift+]', 'R', 'S', 'V', 'D'].includes(k)) as [string, string][]
-  if (LIVE) rows.splice(rows.length - 1, 0, ['$', 'Tesoro / Treasury'])
+    ['$', 'Tesoro / Treasury'],
+  ].map(([k, v]) => [k, v] as [string, string])
+  rows.splice(rows.length - 2, 0, ['Shift+R', lang === 'es' ? 'Recargar datos' : 'Reload data'])
   return (
     <div className="crm-form help">
       <div className="crm-modal-title serif">{t.help}</div>
@@ -479,7 +439,7 @@ export function exportCsv() {
   const blob = new Blob([toCsv(list)], { type: 'text/csv;charset=utf-8' })
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
-  a.download = `nebula-clients-${appDate().toISOString().slice(0, 10)}.csv`
+  a.download = `pitta-clientes-${appDate().toISOString().slice(0, 10)}.csv`
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   s.toast(STRINGS[s.lang].csvToast(list.length), 'cyan')

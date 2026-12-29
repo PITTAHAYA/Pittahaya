@@ -1,12 +1,12 @@
 import { needsAttention } from '../lib/metrics'
-import { LIVE, liveTotals } from '../live/bridge'
+import { liveTotals } from '../live/bridge'
 import { gsap } from 'gsap'
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { USER } from '../data/clients'
 import { tr, useLang, useT } from '../i18n'
 import { ASSETS } from '../lib/assets'
-import { play, startDrone } from '../lib/audio'
+import { play } from '../lib/audio'
 import { director } from '../lib/director'
 import { fx } from '../lib/fx'
 import { isReady } from '../lib/metrics'
@@ -29,17 +29,16 @@ export function Boot({ ready }: { ready: boolean }) {
   const booting = useStore((s) => s.booting)
   const bootRun = useStore((s) => s.bootRun)
   const hasIntro = useStore((s) => !!s.assets.intro)
-  const recording = useStore((s) => s.recording)
   const [line, setLine] = useState(false)
   const [video, setVideo] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
   const t = useT()
   const lang = useLang()
   // the greeting is a snapshot taken at boot, so closing a deal later never retypes it
-  const liveCount = useStore((s) => (LIVE ? s.clients.length : 0))
+  const liveCount = useStore((s) => s.clients.length)
   const greeting = useMemo(() => {
     const cl = useStore.getState().clients
-    if (LIVE) {
+    {
       const h = new Date().getHours(), es = lang === 'es'
       const hi = es ? (h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches') : (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening')
       const fresh = liveTotals.fresh, cold = needsAttention(cl).length
@@ -72,7 +71,6 @@ export function Boot({ ready }: { ready: boolean }) {
         director.home(0.9)
       }
       useStore.getState().set({ booting: false })
-      startDrone()
       setLine(true)
       setTimeout(() => setLine(false), 7000)
       resolveDone()
@@ -81,15 +79,11 @@ export function Boot({ ready }: { ready: boolean }) {
     bootControl.skip = () => ctrl.abort()
 
     const run = async () => {
-      // the 30-second reel uses a tighter intro and skips the cold-open video
-      const fast = useStore.getState().demoMode === 'reel'
-      const T = fast
-        ? { pre: 80, seed: 650, form: 1.05, formWait: 1150, line: 250, shatter: 1.3, boot: 1.6, fly: 1.85, flyWait: 1350, tail: 300 }
-        : { pre: 250, seed: 1050, form: 1.5, formWait: 1750, line: 600, shatter: 1.7, boot: 2.2, fly: 2.5, flyWait: 1900, tail: 500 }
+      const T = { pre: 250, seed: 1050, form: 1.5, formWait: 1750, line: 600, shatter: 1.7, boot: 2.2, fly: 2.5, flyWait: 1900, tail: 500 }
       resetFx()
       director.bootStart()
       setLine(false)
-      if (hasIntro && videoRef.current && !fast) {
+      if (hasIntro && videoRef.current) {
         setVideo(true)
         const v = videoRef.current
         v.currentTime = 0
@@ -151,7 +145,7 @@ export function Boot({ ready }: { ready: boolean }) {
           </motion.div>
         )}
       </AnimatePresence>
-      {booting && ready && !recording && (
+      {booting && ready && (
         <button className="skip" data-magnetic onClick={() => bootControl.skip()}>
           {t.skipIntro} <kbd>{t.spaceKey}</kbd>
         </button>

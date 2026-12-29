@@ -1,7 +1,7 @@
 import { appNow } from '../lib/clock'
 import type { Stage, TimelineKind } from '../data/types'
 import { useStore } from '../store/useStore'
-import { KINDS, MONTHS_SHORT, STAGES, STRINGS, type Strings } from './strings'
+import { KINDS, STAGES, STRINGS, type Strings } from './strings'
 
 export type Lang = 'en' | 'es'
 export const LOCALES: Record<Lang, string> = { en: 'en-US', es: 'es-MX' }
@@ -19,7 +19,6 @@ export function useT(): Strings {
 export const useLang = () => useStore((s) => s.lang)
 
 export const stageLabel = (stage: Stage, lang: Lang = getLang()) => STAGES[lang][stage]
-export const monthShort = (m: number, lang: Lang = getLang()) => MONTHS_SHORT[lang][Math.max(0, Math.min(11, Math.floor(m)))]
 export const kindLabel = (k: TimelineKind, lang: Lang = getLang()) => KINDS[lang][k]
 
 export function fmtDays(d: number, lang: Lang = getLang()) {

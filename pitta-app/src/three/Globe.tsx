@@ -38,14 +38,6 @@ import type { Client } from '../data/types'
 export const HEALTH_COLOR: Record<string, string> = { healthy: '#3DF5FF', cooling: '#8C7BFF', risk: '#FF2E5E', won: '#FFC56B', lost: '#555a6a' }
 export const healthKey = (c: Client) => (c.stage === 'won' || c.stage === 'lost' ? c.stage : healthStatus(c))
 
-const STAGE_COLOR: Record<string, string> = {
-  lead: '#3DF5FF',
-  qualified: '#8C7BFF',
-  proposal: '#FF4FA3',
-  negotiation: '#FF2E7E',
-  won: '#FFC56B',
-  lost: '#555a6a',
-}
 
 const dummy = new Object3D()
 const up = new Vector3(0, 1, 0)

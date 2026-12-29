@@ -38,7 +38,6 @@ function Body({ l, d }: { l: Lead; d: Detail | null }) {
   useEffect(() => { if (compose?.id === l.id) { setModal(compose.intent === 'meet' ? 'meet' : compose.intent === 'inv' ? 'inv' : 'mail'); if (compose.intent === 'meet' || compose.intent === 'inv') useP.setState({ compose: null }) } }, [compose, l.id])
   const meetings = useP((s) => s.meetings.filter((m) => m.lead_id === l.id))
   const value = Number(l.deal_value) || 0, paid = Number(l.amount_paid) || 0, c = cur(l), h = health(l)
-  const emails = (d?.notes || []).filter((n) => /^✉️/.test(n.content))
   const isConv = (t: string) => /^✉️/.test(t) || /^(☏|📞|💬|◔)|llam[eéó]|llamada|whatsapp/i.test(t)
   const conv = (d?.notes || []).filter((n) => isConv(n.content))
   const notes = (d?.notes || []).filter((n) => !isConv(n.content))

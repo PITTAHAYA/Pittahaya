@@ -1,4 +1,3 @@
-import { LIVE } from '../live/bridge'
 import { Howl, Howler } from 'howler'
 import { time } from './time'
 
@@ -10,7 +9,6 @@ type SoundName = 'tick' | 'hover' | 'click' | 'whoosh' | 'whooshSoft' | 'chime' 
 
 const SR = 44100
 const sounds: Partial<Record<SoundName, Howl>> = {}
-let drone: Howl | null = null
 let ready = false
 
 function encodeWav(buf: AudioBuffer) {
@@ -124,32 +122,6 @@ const recipes: Record<SoundName, [number, (ctx: OfflineAudioContext, out: AudioN
   }, 0.6],
 }
 
-async function renderDrone() {
-  // 8s seamless loop: every frequency completes an integer number of cycles
-  return render(8, (ctx, out) => {
-    const master = ctx.createGain()
-    master.gain.value = 0.5
-    const lp = ctx.createBiquadFilter()
-    lp.type = 'lowpass'
-    lp.frequency.value = 900
-    master.connect(lp).connect(out)
-    ;[[55, 0.32], [55.25, 0.22], [82.5, 0.16], [110, 0.12], [164.75, 0.05], [220.125, 0.03]].forEach(([f, g]) => {
-      const o = ctx.createOscillator()
-      o.frequency.value = f
-      const gn = ctx.createGain()
-      gn.gain.value = g
-      const lfo = ctx.createOscillator()
-      lfo.frequency.value = 0.125 * (1 + (f % 3))
-      const lg = ctx.createGain()
-      lg.gain.value = g * 0.5
-      lfo.connect(lg).connect(gn.gain)
-      o.connect(gn).connect(master)
-      o.start(0)
-      lfo.start(0)
-    })
-  })
-}
-
 export async function initAudio() {
   if (ready) return
   ready = true
@@ -160,7 +132,6 @@ export async function initAudio() {
       sounds[k] = new Howl({ src: [src], format: ['wav'], volume: vol, pool: 8 })
     }),
   )
-  drone = new Howl({ src: [await renderDrone()], format: ['wav'], loop: true, volume: 0 })
 }
 
 let lastPlay: Record<string, number> = {}
@@ -180,17 +151,7 @@ export function play(name: SoundName, opts: { rate?: number; volume?: number; th
   if (opts.volume !== undefined) s.volume(opts.volume, id)
 }
 
-let droneWanted = false
-
-export function startDrone() {
-  if (LIVE) return
-  droneWanted = true
-  if (!drone || drone.playing() || !audioRunning()) return
-  drone.play()
-  drone.fade(0, 0.35, 3000)
-}
-
-// once the first gesture unlocks audio, bring in the ambient drone if the galaxy is already up
+// el primer clic o tecla desbloquea el audio del navegador
 if (typeof window !== 'undefined') {
   const unlock = () => {
     Howler.ctx?.resume?.()
@@ -198,7 +159,6 @@ if (typeof window !== 'undefined') {
       if (!audioRunning()) return
       window.removeEventListener('pointerdown', unlock)
       window.removeEventListener('keydown', unlock)
-      if (droneWanted) startDrone()
     }, 120)
   }
   window.addEventListener('pointerdown', unlock)

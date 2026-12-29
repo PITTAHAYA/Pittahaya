@@ -2,8 +2,7 @@
  * PITTA ⇄ CRM de Pittahaya.
  * En el sitio real (/crm/pitta/) los planetas son los leads reales del CRM y cada cambio
  * hecho en el universo (etapa, nota, tarea, cliente nuevo, correo enviado) se guarda en el
- * CRM vía /api/crm. Con el modo demo del CRM activado (localStorage crm_demo = '1') o fuera
- * del sitio, se usan los datos de muestra de NEBULA y nada toca la base real.
+ * CRM vía /api/crm. No hay datos de muestra: siempre es la base real.
  */
 import type { Client, Stage } from '../data/types'
 import { NOW_MONTH } from '../data/clients'
@@ -11,8 +10,6 @@ import { MAX_PLANETS } from '../lib/sim'
 
 type Lead = Record<string, any>
 
-const isDemo = () => { try { return localStorage.getItem('crm_demo') === '1' } catch { return true } }
-export const LIVE = typeof location !== 'undefined' && location.pathname.startsWith('/crm/') && !isDemo()
 
 const TO_NEB: Record<string, Stage> = { new: 'lead', contacted: 'qualified', qualified: 'proposal', proposal_sent: 'negotiation', won: 'won', lost: 'lost' }
 const TO_CRM: Record<Stage, string> = { lead: 'new', qualified: 'contacted', proposal: 'qualified', negotiation: 'proposal_sent', won: 'won', lost: 'lost' }
@@ -109,10 +106,5 @@ export async function loadLiveClients(): Promise<Client[]> {
   return list.map(leadToClient)
 }
 
-/** Detalle de un cliente (notas, tareas) para el panel. */
-export async function loadLiveDetail(id: string) {
-  const d = await crm({ action: 'lead', id })
-  return d as { lead: Lead; notes: { id: string; content: string; author: string; created_at: string }[]; tasks: { id: string; title: string; due_date: string | null; completed: boolean }[] }
-}
 
 export const stageToCrm = (s: Stage) => TO_CRM[s]

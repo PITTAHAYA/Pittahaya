@@ -2,7 +2,6 @@ import { gsap } from 'gsap'
 import { Vector3 } from 'three'
 import type { Stage } from '../data/types'
 import { stageLabel, tr } from '../i18n'
-import { cx } from '../i18n/content'
 import { clientIndex, getState, useStore, type View } from '../store/useStore'
 import { play } from './audio'
 import { bus } from './bus'
@@ -11,7 +10,7 @@ import { fx } from './fx'
 import { fmtMoney } from './format'
 import { atRisk } from './metrics'
 import { sim } from './sim'
-import { setTimeScale, time, wait } from './time'
+import { wait } from './time'
 import { globeState } from '../three/globeState'
 
 export function setView(view: View) {
@@ -19,7 +18,7 @@ export function setView(view: View) {
   if (s.booting) return
   const prev = s.view
   if (view === prev && view !== 'galaxy') view = 'galaxy'
-  s.set({ view, selectedId: null, highlightRisk: false, timeMonth: view === 'galaxy' ? s.timeMonth : null })
+  s.set({ view, selectedId: null, highlightRisk: false })
   cam.follow = -1
   if (view !== 'world') gsap.to(fx, { world: 0, duration: 2.0, ease: 'expo.inOut' })
   if (view !== 'focus') gsap.to(fx, { focus: 0, duration: 1.2, ease: 'power2.inOut' })
@@ -79,11 +78,8 @@ export function closePanel() {
 
 export function escape() {
   const s = getState()
-  if (s.endCard) return s.set({ endCard: false })
   if (s.paletteOpen) return s.set({ paletteOpen: false })
-  if (s.filePreview) return s.set({ filePreview: null })
   if (s.selectedId) return closePanel()
-  if (s.timeMonth !== null) return returnToNow()
   if (s.highlightRisk) {
     s.set({ highlightRisk: false })
     return director.home()
@@ -91,34 +87,8 @@ export function escape() {
   if (s.view !== 'galaxy') return setView('galaxy')
 }
 
-export function returnToNow() {
-  const s = getState()
-  if (s.timeMonth === null) return
-  const o = { m: s.timeMonth }
-  gsap.to(o, {
-    m: 9.9,
-    duration: 1.1,
-    ease: 'power3.inOut',
-    onUpdate: () => getState().set({ timeMonth: o.m }),
-    onComplete: () => getState().set({ timeMonth: null }),
-  })
-}
 
-export function toggleRecording() {
-  const s = getState()
-  const on = !s.recording
-  s.set({ recording: on })
-  gsap.to(fx, { recording: on ? 1 : 0, duration: 0.6 })
-  play('click')
-}
 
-export function toggleSlowmo() {
-  const s = getState()
-  const on = !s.slowmo
-  s.set({ slowmo: on })
-  setTimeScale(on ? 0.5 : 1)
-  s.toast(on ? tr().slowOn : tr().slowOff, 'cyan')
-}
 
 export function toggleFullscreen() {
   if (document.fullscreenElement) document.exitFullscreen().catch(() => undefined)
@@ -136,14 +106,6 @@ export function showAtRisk() {
   play('bass', { volume: 0.35, rate: 1.6 })
 }
 
-export function showRevenue() {
-  const s = getState()
-  if (s.view !== 'galaxy') setView('galaxy')
-  s.set({ selectedId: null })
-  director.core()
-  bus.emit('pulseRevenue')
-  play('chime', { volume: 0.25 })
-}
 
 /** Ring stage for a drop radius in Pipeline mode. */
 export function stageForRadius(r: number): Stage {
@@ -307,35 +269,12 @@ export async function closeDeal(id: string) {
   }
 }
 
-export async function completeFocusTask(id: string, from: Vector3) {
-  const s = getState()
-  const c = s.clients.find((x) => x.id === id)
-  if (!c) return
-  bus.emit('stream', { from })
-  play('sparkle')
-  setTimeout(() => play('chime', { volume: 0.18, rate: 1.5 }), 1300 / time.scale)
-  await wait(500)
-  s.completeTask(id)
-  s.toast(tr().taskDoneToast(cx.task(c.taskKey, c.nextTask), c.first), 'gold')
-}
 
-/** Shift+R / palette: restore the exact seeded state in place (no reload) and fly home. */
-export function resetDemoAll() {
-  const s = getState()
-  if (s.autopilot) return
-  gsap.to(fx, { world: 0, flatten: 0, focus: 0, duration: 0.6, ease: 'power2.inOut' })
-  s.resetDemo()
-  getState().set({ view: 'galaxy', paletteOpen: false })
-  cam.follow = -1
-  director.home(0.9)
-  play('whooshSoft', { rate: 1.2 })
-  s.toast(tr().resetDone, 'cyan')
-}
 
 export function replayBoot() {
   const s = getState()
   if (s.booting) return
-  s.set({ booting: true, bootRun: s.bootRun + 1, selectedId: null, view: 'galaxy', timeMonth: null, highlightRisk: false, endCard: false })
+  s.set({ booting: true, bootRun: s.bootRun + 1, selectedId: null, view: 'galaxy', highlightRisk: false })
 }
 
 export { useStore }

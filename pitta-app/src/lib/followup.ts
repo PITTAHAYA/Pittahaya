@@ -1,4 +1,4 @@
-import { crm, LIVE } from '../live/bridge'
+import { crm } from '../live/bridge'
 import type { Client, Stage } from '../data/types'
 import { COMPANY, USER } from '../data/clients'
 import { healthReasons, healthScore, unansweredDays } from './health'
@@ -10,6 +10,7 @@ export type AiMode = 'real' | 'local'
 
 /** Everything the writer (Claude or the local generator) is allowed to know. Nothing else gets invented. */
 export interface FollowUpContext {
+  id: string
   name: string
   first: string
   company: string
@@ -29,6 +30,7 @@ export interface FollowUpContext {
 
 export function buildContext(c: Client, opts: { project: string; activities: string[]; notes: string[] }): FollowUpContext {
   return {
+    id: c.id,
     name: c.name,
     first: c.first,
     company: c.company,
@@ -103,7 +105,6 @@ export function contextReasons(c: Client) {
   )
 }
 
-const FIRST_BYTE_TIMEOUT = 8000
 
 /**
  * Streams a follow-up: tries the server endpoint (Claude) first; on no key, no network, an error,
@@ -135,54 +136,16 @@ export async function streamFollowUp(
   return 'local'
 }
 
+// PITTA redacta con el cerebro del closer en el servidor (respeta el interruptor de IA).
 async function tryRemote(ctx: FollowUpContext, opts: { lang: FLang; tone: Tone; reasons?: string[]; signal: AbortSignal }, onText: (full: string) => void) {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) return false
-  if (LIVE) {
-    // PITTA: redacta con Claude en el servidor (respeta el interruptor de IA)
-    try {
-      const r = await crm({ action: 'pitta-followup' }, 'POST', { context: ctx, lang: opts.lang, tone: opts.tone, reasons: opts.reasons ?? [] })
-      if (!r || !r.text) return false
-      let acc = ''
-      for (const w of String(r.text).split(/(\s+)/)) { if (opts.signal.aborted) return false; acc += w; onText(acc); await new Promise((r) => setTimeout(r, 14)) }
-      return finish(r.text, onText)
-    } catch { return false }
-  }
-  const ctrl = new AbortController()
-  const abort = () => ctrl.abort()
-  opts.signal.addEventListener('abort', abort)
-  const timer = setTimeout(abort, FIRST_BYTE_TIMEOUT)
   try {
-    const res = await fetch('/api/followup', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ context: ctx, lang: opts.lang, tone: opts.tone, reasons: opts.reasons ?? [] }),
-      signal: ctrl.signal,
-    })
-    if (!res.ok || !res.body || res.headers.get('x-ai-fallback')) return false
-    const reader = res.body.getReader()
-    const dec = new TextDecoder()
-    let text = ''
-    let first = true
-    for (;;) {
-      const { value, done } = await reader.read()
-      if (done) break
-      const chunk = dec.decode(value, { stream: true })
-      // the server signals a mid-stream failure; the caller restarts with the local writer
-      if (chunk.includes('\u0000ERR')) return false
-      if (first && chunk.length) {
-        first = false
-        clearTimeout(timer)
-        // after the first token the stream may take longer, but never hang forever
-        setTimeout(abort, 30000)
-      }
-      text += chunk
-      onText(text)
-    }
-    return text.trim().length > 0 ? finish(text, onText) : false
-  } finally {
-    clearTimeout(timer)
-    opts.signal.removeEventListener('abort', abort)
-  }
+    const r = await crm({ action: 'pitta-followup' }, 'POST', { leadId: ctx.id, context: ctx, lang: opts.lang, tone: opts.tone, reasons: opts.reasons ?? [] })
+    if (!r || !r.text) return false
+    let acc = ''
+    for (const w of String(r.text).split(/(\s+)/)) { if (opts.signal.aborted) return false; acc += w; onText(acc); await new Promise((r) => setTimeout(r, 14)) }
+    return finish(r.text, onText)
+  } catch { return false }
 }
 
 function finish(text: string, onText: (t: string) => void) {

@@ -57,14 +57,3 @@ export function PittaLayer() {
   )
 }
 
-/** Botones del sistema para la barra superior del universo. */
-export function PittaNav() {
-  const view = useP((s) => s.view)
-  return (
-    <div className="pz-layer pz-topnav">
-      {PZ_NAV.map((n) => (
-        <button key={n.id} className={view === n.id ? 'on' : ''} onClick={() => useP.setState({ view: view === n.id ? 'world' : n.id, selected: null })}>{n.label}</button>
-      ))}
-    </div>
-  )
-}
