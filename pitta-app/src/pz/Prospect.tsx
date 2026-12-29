@@ -16,7 +16,7 @@ async function shrink(file: File): Promise<string> {
 type Result = {
   ok: boolean; error?: string; created?: boolean; channel?: 'email' | 'instagram'; pendingId?: string | null
   lead?: { id: string; name: string; company: string; email: string }
-  read?: { business_name: string; person_name: string; industry: string; city: string; instagram: string; website: string; phone: string; observation: string }
+  read?: { business_name: string; person_name: string; industry: string; city: string; instagram: string; website: string; phone: string; observation: string; web_presence?: string; link_page_service?: string; gaps?: string[]; cost_of_staying_same?: string; pitch_angle?: string }
   email?: { email: string; source?: string; tried?: string[] }
   draft?: { subject: string; body: string; why: string; skip: boolean; skip_reason: string; lint?: { ok: boolean; issues: string[] } } | null
 }
@@ -76,7 +76,14 @@ export function ProspectShot({ done }: { done: () => void }) {
             <button type="button" className="pz-link" onClick={() => { openClient(r.lead!.id); done() }}><b>{r.lead.name}</b>{r.lead.company && r.lead.company !== r.lead.name ? ` · ${r.lead.company}` : ''}</button>
             <small className="pz-dim">{[r.read?.industry, r.read?.city, r.read?.instagram, r.read?.website].filter(Boolean).join(' · ')}</small>
             <p>{r.email?.email ? <>✉ <b>{r.email.email}</b> <span className="pz-dim">· fuente: {r.email.source}</span></> : <span className="pz-dim">Sin correo público{r.email?.tried?.length ? ` (revisé ${r.email.tried.length} páginas de su web)` : ''}. Escríbele por {r.read?.instagram ? 'Instagram' : 'WhatsApp'}.</span>}</p>
-            {r.read?.observation && <p className="pz-dim">Observación: {r.read.observation}</p>}
+            {(r.read?.gaps?.length || r.read?.observation) && (
+              <div className="pz-analysis">
+                <div className="pz-cap">{r.read?.web_presence === 'link_page' ? `Sin web propia · solo una página de enlaces${r.read.link_page_service ? ` (${r.read.link_page_service})` : ''}` : r.read?.web_presence === 'social_only' ? 'Sin web · solo redes' : 'Lo que les cuesta clientes'}</div>
+                <ul>{(r.read?.gaps?.length ? r.read.gaps : [r.read!.observation]).map((g, i) => <li key={i}>{g}</li>)}</ul>
+                {r.read?.cost_of_staying_same && <p className="pz-dim">Si no cambia: {r.read.cost_of_staying_same}</p>}
+                {r.read?.pitch_angle && <p><b>Qué ofrecerle:</b> {r.read.pitch_angle}</p>}
+              </div>
+            )}
             {r.draft && !r.draft.skip ? (
               <>
                 <div className="pz-cap">{r.channel === 'email' ? 'Primer correo · por aprobar' : 'Primer mensaje · para enviar a mano'}</div>
